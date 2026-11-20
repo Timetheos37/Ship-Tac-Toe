@@ -12,6 +12,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/fogleman/gg"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/examples/resources/fonts"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
@@ -49,6 +50,29 @@ type Game struct {
 	pointsX   int
 	win       string
 	alter     int
+}
+
+type Grid struct {
+	Size      float64
+	LineWidth float64
+	Color     color.Color
+}
+
+func (g *Grid) BuildImage() *ebiten.Image {
+	dc := gg.NewContext(int(g.Size), int(g.Size))
+	dc.SetColor(g.Color)
+	dc.SetLineWidth(g.LineWidth)
+	dc.SetLineCapRound()
+
+	cellSize := g.Size / 3.0
+	for i := 1; i <= 2; i++ {
+		pos := float64(i) * cellSize
+		dc.DrawLine(pos, 0, pos, g.Size)
+		dc.DrawLine(0, pos, g.Size, pos)
+	}
+	dc.Stroke()
+
+	return ebiten.NewImageFromImage(dc.Image())
 }
 
 func (g *Game) Update() error {
@@ -165,15 +189,6 @@ func (g *Game) DrawSymbol(x, y int, sym string) {
 }
 
 func (g *Game) Init() {
-	imageBytes, err := imageFS.ReadFile("images/board.png")
-	if err != nil {
-		log.Fatal(err)
-	}
-	decoded, _, err := image.Decode(bytes.NewReader(imageBytes))
-	if err != nil {
-		log.Fatal(err)
-	}
-	boardImage = ebiten.NewImageFromImage(decoded)
 	re := newRandom().Intn(2)
 	if re == 0 {
 		g.playing = "O"
@@ -274,6 +289,12 @@ func (g *Game) Layout(int, int) (int, int) {
 }
 
 func main() {
+	grid := Grid{
+		Size:      float64(sWidth),
+		LineWidth: 6,
+		Color:     color.RGBA{228, 129, 74, 8},
+	}
+	boardImage = grid.BuildImage()
 	game := &Game{}
 	ebiten.SetWindowSize(sWidth, sHeight)
 	ebiten.SetWindowTitle("TicTacToe")
