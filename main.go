@@ -53,7 +53,7 @@ type Grid struct {
 	Color     color.Color
 }
 
-func (g *Grid) BuildImage() *ebiten.Image {
+func (g *Grid) BuildGrid() *ebiten.Image {
 	dc := gg.NewContext(int(g.Size), int(g.Size))
 	dc.SetColor(g.Color)
 	dc.SetLineWidth(g.LineWidth)
@@ -330,7 +330,7 @@ func main() {
 		LineWidth: 6,
 		Color:     color.RGBA{228, 129, 74, 8},
 	}
-	boardImage = grid.BuildImage()
+	boardImage = grid.BuildGrid()
 	circleImage = BuildCircle(160, 6, color.RGBA{255, 255, 255, 255})
 	crossImage = BuildCross(160, 6, color.RGBA{255, 255, 255, 255})
 	game := &Game{}
