@@ -1,12 +1,8 @@
 package main
 
 import (
-	"bytes"
-	"embed"
 	"fmt"
-	"image"
 	"image/color"
-	_ "image/png"
 	"log"
 	"math/rand"
 	"os"
@@ -29,14 +25,13 @@ const (
 	dpi         = 72
 )
 
-//go:embed images/*
-var imageFS embed.FS
-
 var (
 	normalText  font.Face
 	bigText     font.Face
 	boardImage  *ebiten.Image
 	symbolImage *ebiten.Image
+	circleImage *ebiten.Image
+	crossImage  *ebiten.Image
 	textImage   = ebiten.NewImage(sWidth, sWidth)
 	gameImage   = ebiten.NewImage(sWidth, sWidth)
 )
@@ -75,12 +70,39 @@ func (g *Grid) BuildImage() *ebiten.Image {
 	return ebiten.NewImageFromImage(dc.Image())
 }
 
+func BuildCircle(size float64, lineWidth float64, c color.Color) *ebiten.Image {
+	dc := gg.NewContext(int(size), int(size))
+
+	dc.SetColor(c)
+	dc.SetLineWidth(lineWidth)
+
+	margin := size * 0.15
+	dc.DrawCircle(size/2, size/2, (size/2)-margin)
+	dc.Stroke()
+
+	return ebiten.NewImageFromImage(dc.Image())
+}
+
+func BuildCross(size float64, lineWidth float64, c color.Color) *ebiten.Image {
+	dc := gg.NewContext(int(size), int(size))
+
+	dc.SetColor(c)
+	dc.SetLineWidth(lineWidth)
+
+	margin := size * 0.15
+
+	dc.DrawLine(margin, margin, size-margin, size-margin)
+	dc.DrawLine(size-margin, margin, margin, size-margin)
+
+	dc.Stroke()
+
+	return ebiten.NewImageFromImage(dc.Image())
+}
+
 func (g *Game) Update() error {
 	switch g.state {
 	case 0:
 		g.Init()
-		break
-
 	case 1:
 		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 			mx, my := ebiten.CursorPosition()
@@ -94,8 +116,9 @@ func (g *Game) Update() error {
 					g.gameBoard[mx/160][my/160] = "X"
 					g.playing = "O"
 				}
-				g.wins(g.CheckWin())
 				g.round++
+				g.wins(g.CheckWin())
+
 			}
 		}
 		break
@@ -173,19 +196,20 @@ func (g *Game) Draw(screen *ebiten.Image) {
 }
 
 func (g *Game) DrawSymbol(x, y int, sym string) {
-	imageBytes, err := imageFS.ReadFile(fmt.Sprintf("images/%v.png", sym))
-	if err != nil {
-		log.Fatal(err)
-	}
-	decoded, _, err := image.Decode(bytes.NewReader(imageBytes))
-	if err != nil {
-		log.Fatal(err)
-	}
-	symbolImage = ebiten.NewImageFromImage(decoded)
-	opSymbol := &ebiten.DrawImageOptions{}
-	opSymbol.GeoM.Translate(float64((160*(x+1)-160)+7), float64((160*(y+1)-160)+7))
+	op := &ebiten.DrawImageOptions{}
 
-	gameImage.DrawImage(symbolImage, opSymbol)
+	op.GeoM.Translate(
+		float64(x*160+7),
+		float64(y*160+7),
+	)
+
+	switch sym {
+	case "O":
+		gameImage.DrawImage(circleImage, op)
+
+	case "X":
+		gameImage.DrawImage(crossImage, op)
+	}
 }
 
 func (g *Game) Init() {
@@ -233,16 +257,28 @@ func (g *Game) wins(winner string) {
 
 func (g *Game) CheckWin() string {
 	for i, _ := range g.gameBoard {
-		if g.gameBoard[i][0] == g.gameBoard[i][1] && g.gameBoard[i][1] == g.gameBoard[i][2] {
+		if g.gameBoard[i][0] != "" &&
+			g.gameBoard[i][0] == g.gameBoard[i][1] &&
+			g.gameBoard[i][1] == g.gameBoard[i][2] {
+
 			return g.gameBoard[i][0]
 		}
+
 	}
-	for i, _ := range g.gameBoard {
-		if g.gameBoard[0][i] == g.gameBoard[1][i] && g.gameBoard[1][i] == g.gameBoard[2][i] {
+	for i := range g.gameBoard {
+		if g.gameBoard[0][i] != "" &&
+			g.gameBoard[0][i] == g.gameBoard[1][i] &&
+			g.gameBoard[1][i] == g.gameBoard[2][i] {
+
 			return g.gameBoard[0][i]
 		}
 	}
-	if (g.gameBoard[0][0] == g.gameBoard[1][1] && g.gameBoard[1][1] == g.gameBoard[2][2]) || (g.gameBoard[0][2] == g.gameBoard[1][1] && g.gameBoard[1][1] == g.gameBoard[2][0]) {
+	if g.gameBoard[1][1] != "" &&
+		((g.gameBoard[0][0] == g.gameBoard[1][1] &&
+			g.gameBoard[1][1] == g.gameBoard[2][2]) ||
+			(g.gameBoard[0][2] == g.gameBoard[1][1] &&
+				g.gameBoard[1][1] == g.gameBoard[2][0])) {
+
 		return g.gameBoard[1][1]
 	}
 	if g.round == 8 {
@@ -295,6 +331,8 @@ func main() {
 		Color:     color.RGBA{228, 129, 74, 8},
 	}
 	boardImage = grid.BuildImage()
+	circleImage = BuildCircle(160, 6, color.RGBA{255, 255, 255, 255})
+	crossImage = BuildCross(160, 6, color.RGBA{255, 255, 255, 255})
 	game := &Game{}
 	ebiten.SetWindowSize(sWidth, sHeight)
 	ebiten.SetWindowTitle("TicTacToe")
