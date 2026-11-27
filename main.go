@@ -256,7 +256,7 @@ func (g *Game) wins(winner string) {
 }
 
 func (g *Game) CheckWin() string {
-	for i, _ := range g.gameBoard {
+	for i := range g.gameBoard {
 		if g.gameBoard[i][0] != "" &&
 			g.gameBoard[i][0] == g.gameBoard[i][1] &&
 			g.gameBoard[i][1] == g.gameBoard[i][2] {
@@ -328,11 +328,11 @@ func main() {
 	grid := Grid{
 		Size:      float64(sWidth),
 		LineWidth: 6,
-		Color:     color.RGBA{228, 129, 74, 8},
+		Color:     color.RGBA{137, 134, 11, 8},
 	}
 	boardImage = grid.BuildGrid()
-	circleImage = BuildCircle(160, 6, color.RGBA{255, 255, 255, 255})
-	crossImage = BuildCross(160, 6, color.RGBA{255, 255, 255, 255})
+	circleImage = BuildCircle(160, 6, color.RGBA{255, 228, 0, 8})
+	crossImage = BuildCross(160, 6, color.RGBA{54, 35, 136, 8})
 	game := &Game{}
 	ebiten.SetWindowSize(sWidth, sHeight)
 	ebiten.SetWindowTitle("TicTacToe")
