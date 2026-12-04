@@ -328,11 +328,11 @@ func main() {
 	grid := Grid{
 		Size:      float64(sWidth),
 		LineWidth: 6,
-		Color:     color.RGBA{137, 134, 11, 8},
+		Color:     color.RGBA{75, 75, 88, 8},
 	}
 	boardImage = grid.BuildGrid()
-	circleImage = BuildCircle(160, 6, color.RGBA{255, 228, 0, 8})
-	crossImage = BuildCross(160, 6, color.RGBA{54, 35, 136, 8})
+	circleImage = BuildCircle(160, 6, color.RGBA{210, 211, 38, 8})
+	crossImage = BuildCross(160, 6, color.RGBA{100, 92, 245, 8})
 	game := &Game{}
 	ebiten.SetWindowSize(sWidth, sHeight)
 	ebiten.SetWindowTitle("TicTacToe")
