@@ -1,0 +1,19 @@
+image: golang:1.26
+
+stages:
+  - deploy
+
+pages:
+  stage: deploy
+  script:
+    - mkdir -p public
+    - cp web/index.html public/
+    - cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" public/
+    - GOOS=js GOARCH=wasm go build -o public/main.wasm ./cmd/client # TODO : change with file containing main logic
+  pages:
+    publish: public
+  artifacts:
+    paths:
+      - public
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
