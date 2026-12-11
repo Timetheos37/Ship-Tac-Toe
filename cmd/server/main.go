@@ -1,6 +1,7 @@
 package main
 
 import (
+	"GoTicTacToe/internal/bot"
 	"fmt"
 	"image/color"
 	"log"
@@ -23,6 +24,9 @@ const (
 	fontSize    = 15
 	bigFontSize = 100
 	dpi         = 72
+	StateMenu   = iota
+	StateGame
+	StateGameOver
 )
 
 var (
@@ -35,16 +39,20 @@ var (
 	textImage   = ebiten.NewImage(sWidth, sWidth)
 	gameImage   = ebiten.NewImage(sWidth, sWidth)
 )
+var ai = bot.New()
 
 type Game struct {
-	playing   string
-	state     int
-	gameBoard [3][3]string
-	round     int
-	pointsO   int
-	pointsX   int
-	win       string
-	alter     int
+	playing      string
+	state        int
+	gameBoard    [3][3]string
+	round        int
+	pointsO      int
+	pointsX      int
+	win          string
+	alter        int
+	botEnabled   bool
+	botSymbol    string
+	playerSymbol string
 }
 
 type Grid struct {
@@ -100,10 +108,40 @@ func BuildCross(size float64, lineWidth float64, c color.Color) *ebiten.Image {
 }
 
 func (g *Game) Update() error {
+	if g.state == StateMenu {
+
+		if inpututil.IsKeyJustPressed(ebiten.Key1) {
+
+			g.botEnabled = false
+			g.Init()
+
+			return nil
+		}
+
+		if inpututil.IsKeyJustPressed(ebiten.Key2) {
+
+			g.botEnabled = true
+			g.Init()
+
+			return nil
+		}
+
+		return nil
+	}
+
 	switch g.state {
 	case 0:
 		g.Init()
 	case 1:
+		currentPlayer := "O"
+
+		if g.round%2 != g.alter {
+			currentPlayer = "X"
+		}
+
+		if g.botEnabled && currentPlayer == g.botSymbol {
+			break
+		}
 		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 			mx, my := ebiten.CursorPosition()
 			if mx/160 < 3 && mx >= 0 && my/160 < 3 && my >= 0 && g.gameBoard[mx/160][my/160] == "" {
@@ -122,6 +160,7 @@ func (g *Game) Update() error {
 			}
 		}
 		break
+
 	case 2:
 		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 			g.Load()
@@ -134,6 +173,39 @@ func (g *Game) Update() error {
 	}
 	if inpututil.KeyPressDuration(ebiten.KeyEscape) == 60 {
 		os.Exit(0)
+	}
+
+	if g.botEnabled && g.win == "" {
+
+		currentPlayer := "O"
+
+		if g.round%2 != g.alter {
+			currentPlayer = "X"
+		}
+
+		if currentPlayer == g.botSymbol {
+
+			move := ai.GetMove(g.gameBoard)
+
+			g.DrawSymbol(
+				move.X,
+				move.Y,
+				g.botSymbol,
+			)
+
+			g.gameBoard[move.X][move.Y] =
+				g.botSymbol
+
+			if g.botSymbol == "O" {
+				g.playing = "X"
+			} else {
+				g.playing = "O"
+			}
+
+			g.round++
+
+			g.wins(g.CheckWin())
+		}
 	}
 	return nil
 }
@@ -159,6 +231,31 @@ func keyChangeColor(key ebiten.Key, screen *ebiten.Image) {
 }
 
 func (g *Game) Draw(screen *ebiten.Image) {
+
+	if g.state == StateMenu {
+
+		op1 := &text.DrawOptions{}
+		op1.GeoM.Translate(100, 150)
+
+		text.Draw(
+			screen,
+			"1 - Joueur vs Joueur",
+			text.NewGoXFace(normalText),
+			op1,
+		)
+
+		op2 := &text.DrawOptions{}
+		op2.GeoM.Translate(100, 220)
+
+		text.Draw(
+			screen,
+			"2 - Joueur vs IA",
+			text.NewGoXFace(normalText),
+			op2,
+		)
+
+		return
+	}
 
 	screen.DrawImage(boardImage, nil)
 	screen.DrawImage(gameImage, nil)
@@ -213,7 +310,9 @@ func (g *Game) DrawSymbol(x, y int, sym string) {
 }
 
 func (g *Game) Init() {
+
 	re := newRandom().Intn(2)
+
 	if re == 0 {
 		g.playing = "O"
 		g.alter = 0
@@ -221,6 +320,19 @@ func (g *Game) Init() {
 		g.playing = "X"
 		g.alter = 1
 	}
+
+	if g.botEnabled {
+
+		if re == 0 {
+			g.playerSymbol = "O"
+			g.botSymbol = "X"
+		} else {
+			g.playerSymbol = "X"
+			g.botSymbol = "O"
+		}
+
+	}
+
 	g.Load()
 	g.ResetPoints()
 }
@@ -333,7 +445,9 @@ func main() {
 	boardImage = grid.BuildGrid()
 	circleImage = BuildCircle(160, 6, color.RGBA{210, 211, 38, 8})
 	crossImage = BuildCross(160, 6, color.RGBA{100, 92, 245, 8})
-	game := &Game{}
+	game := &Game{
+		state: StateMenu,
+	}
 	ebiten.SetWindowSize(sWidth, sHeight)
 	ebiten.SetWindowTitle("TicTacToe")
 	if err := ebiten.RunGame(game); err != nil {
