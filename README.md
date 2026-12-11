@@ -1,93 +1,156 @@
-# Ship-Tac-Toe  
-
-
+# Ship-Tac-Toe
 
 ## Getting started
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+Ship-Tac-Toe is a Tic-Tac-Toe game implemented in Go with Ebiten.
+The project can be played locally or compiled to run in a browser.
 
 ## Add your files
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+Place Go source files in `cmd/` or `internal/`, and Web client resources
+in `web/`.
 
-```
-cd existing_repo
-git remote add origin https://gitlab.forge.hefr.ch/sgroi-roulin/ship-tac-toe.git
-git branch -M main
-git push -uf origin main
+To retrieve the repository files:
+
+```bash
+git clone <url-du-depot>
+cd ship-tac-toe
 ```
 
 ## Integrate with your tools
 
-* [Set up project integrations](https://gitlab.forge.hefr.ch/sgroi-roulin/ship-tac-toe/-/settings/integrations)
+The project uses Go modules. Install the dependencies before compiling:
+
+```bash
+go mod download
+```
 
 ## Collaborate with your team
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+Create a branch for each change:
+
+```bash
+git switch -c feature/ma-fonctionnalite
+```
+
+Then use the repository's standard code review and merge request process
+before integrating your changes.
 
 ## Test and Deploy
 
-Use the built-in continuous integration in GitLab.
+Compile and test the Go packages with:
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+```bash
+go test ./...
+go build ./cmd/client
+```
+
+To build the Web client, compile the WebAssembly file locally from the
+project root:
+
+```bash
+GOOS=js GOARCH=wasm go build -o web/main.wasm ./cmd/client
+```
+
+Then serve the `web/` directory:
+
+```bash
+go run ./cmd/server -dir web -listen :8080
+```
+
+Open `http://localhost:8080` in a browser.
 
 ***
 
 # Editing this README
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+This README describes the project's installation, usage, and local
+deployment. When a command or feature changes, update this file while
+keeping the existing sections.
 
 ## Suggestions for a good README
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+The following sections identify important information to retain as the
+project evolves: description, installation, usage, contribution, and
+project status.
 
 ## Name
-Choose a self-explaining name for your project.
+
+Ship-Tac-Toe
 
 ## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+
+Ship-Tac-Toe is a Tic-Tac-Toe game developed in Go.
+It supports two-player games and games against an AI.
 
 ## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+
+No build or coverage badges are currently configured.
 
 ## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+
+The game is displayed in an Ebiten window or in a browser when the
+WebAssembly client is compiled.
 
 ## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+
+Requirements:
+
+- Go
+- A terminal compatible with Bash commands
+- A recent web browser for the Web version
+
+From the project root:
+
+```bash
+go mod download
+```
 
 ## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+
+To run the native client directly:
+
+```bash
+go run ./cmd/client
+```
+
+To run the Web version:
+
+```bash
+GOOS=js GOARCH=wasm go build -o web/main.wasm ./cmd/client
+go run ./cmd/server -dir web -listen :8080
+```
+
+In the game menu, press `1` for a two-player game or `2` for a game
+against the AI. Press `R` to reset and `Escape` to quit.
 
 ## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+
+To request help or report a problem, open an issue in the repository's
+issue tracker.
 
 ## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+
+Future improvements may include additional game modes, AI difficulty
+options, and a more complete interface.
 
 ## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+Contributions are welcome:
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+1. Create a branch from the main branch.
+2. Implement and test your change.
+3. Run `go test ./...`.
+4. Open a merge request with a clear description.
 
 ## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+
+Project created as part of the ProgEleGo course.
 
 ## License
-For open source projects, say how it is licensed.
+
+The project license is not yet specified in this repository.
 
 ## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+
+The project is under active development.
