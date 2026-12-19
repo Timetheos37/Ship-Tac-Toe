@@ -15,6 +15,14 @@ const (
 	StateGameOver              // StateGameOver indicates that a round has ended.
 )
 
+// Phase identifies the current Try & Guess step.
+type Phase int
+
+const (
+	PhaseTry Phase = iota
+	PhaseGuess
+)
+
 // Round contains the state and rules of a Tic-Tac-Toe round.
 type Round struct {
 	Playing        string       // Playing is the symbol shown as the active player.
@@ -28,6 +36,14 @@ type Round struct {
 	BotEnabled     bool         // BotEnabled indicates whether the bot is active.
 	BotSymbol      string       // BotSymbol is the symbol used by the bot.
 	PlayerSymbol   string       // PlayerSymbol is the symbol used by the human player.
+	Phase          Phase
+	TryCell        Cell
+	TryPlayer      string
+}
+
+type Cell struct {
+	X int
+	Y int
 }
 
 // NewRound creates a round in the menu state.
@@ -63,6 +79,9 @@ func (m *Round) Load() {
 	m.Playing = m.StartingPlayer
 	m.Win = ""
 	m.State = StateGame
+	m.Phase = PhaseTry
+	m.TryCell = Cell{X: -1, Y: -1}
+	m.TryPlayer = ""
 }
 
 // NextRound alternates the starting player, then loads the next round.
@@ -113,6 +132,20 @@ func (m *Round) ResetPoints() {
 	m.PointsX = 0
 }
 
+// CurrentActor returns the player who must perform the current action.
+func (m *Round) CurrentActor() string {
+	player := m.CurrentPlayer()
+
+	if m.Phase == PhaseGuess {
+		if player == "X" {
+			return "O"
+		}
+		return "X"
+	}
+
+	return player
+}
+
 // CurrentPlayer returns the symbol of the player who should act now.
 func (m *Round) CurrentPlayer() string {
 	if m.MoveCount%2 == 0 {
@@ -144,6 +177,80 @@ func (m *Round) Play(x, y int) (string, bool) {
 	}
 	m.RecordWin(CheckWin(m.Board))
 	return symbol, true
+}
+
+// Try records the cell selected by the current player.
+func (m *Round) Try(x, y int) bool {
+
+	if m.State != StateGame || m.Phase != PhaseTry {
+		return false
+	}
+
+	if x < 0 || x >= 3 || y < 0 || y >= 3 {
+		return false
+	}
+
+	if m.Board[x][y] != "" {
+		return false
+	}
+
+	m.TryCell = Cell{
+		X: x,
+		Y: y,
+	}
+
+	m.TryPlayer = m.CurrentPlayer()
+
+	m.Phase = PhaseGuess
+
+	return true
+}
+
+// Guess checks whether the opponent found the secret Try cell.
+func (m *Round) Guess(x, y int) bool {
+
+	if m.State != StateGame || m.Phase != PhaseGuess {
+		return false
+	}
+
+	if x < 0 || x >= 3 || y < 0 || y >= 3 {
+		return false
+	}
+
+	if m.Board[x][y] != "" {
+		return false
+	}
+
+	// Guess successful: cancel the symbol.
+	if x == m.TryCell.X && y == m.TryCell.Y {
+
+		m.MoveCount++
+
+		// No other placement is possible.
+		if m.CountFreeCells() == 1 {
+			m.RecordWin("tie")
+			return true
+		}
+
+		m.Phase = PhaseTry
+		m.Playing = m.CurrentPlayer()
+
+		return true
+	}
+
+	// Guess failed: place the original symbol.
+	m.Board[m.TryCell.X][m.TryCell.Y] = m.TryPlayer
+
+	m.MoveCount++
+
+	m.RecordWin(CheckWin(m.Board))
+
+	if m.State == StateGame {
+		m.Phase = PhaseTry
+		m.Playing = m.CurrentPlayer()
+	}
+
+	return false
 }
 
 // CheckWin returns the winning symbol, "tie" when the board is full without a
@@ -179,4 +286,19 @@ func CheckWin(board [3][3]string) string {
 		}
 	}
 	return "tie"
+}
+
+// CountFreeCells returns the number of empty cells.
+func (m *Round) CountFreeCells() int {
+	count := 0
+
+	for x := 0; x < 3; x++ {
+		for y := 0; y < 3; y++ {
+			if m.Board[x][y] == "" {
+				count++
+			}
+		}
+	}
+
+	return count
 }

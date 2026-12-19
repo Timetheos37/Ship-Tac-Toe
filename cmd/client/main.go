@@ -4,11 +4,11 @@ import (
 	"GoTicTacToe/internal/bot"
 	"GoTicTacToe/internal/game"
 	"GoTicTacToe/internal/ui"
-	"log"
-	"os"
-
+	"fmt"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
+	"log"
+	"os"
 )
 
 // Client adapts the round state and assets to Ebitengine's Game interface.
@@ -44,16 +44,33 @@ func (g *Client) Update() error {
 
 	switch g.round.State {
 	case game.StateGame:
-		if g.round.BotEnabled && g.round.CurrentPlayer() == g.round.BotSymbol {
+		if g.round.BotEnabled && g.round.CurrentActor() == g.round.BotSymbol {
 			break
 		}
-		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+		if inpututil.IsMouseButtonJustPressed(
+			ebiten.MouseButtonLeft,
+		) {
 			mx, my := ebiten.CursorPosition()
-			if mx >= 0 && my >= 0 && mx/160 < 3 && my/160 < 3 &&
-				g.round.Board[mx/160][my/160] == "" {
-				symbol, played := g.round.Play(mx/160, my/160)
-				if played {
-					ui.DrawSymbol(g.gameImage, g.assets, mx/160, my/160, symbol)
+
+			x := mx / 160
+			y := my / 160
+
+			if mx >= 0 && my >= 0 &&
+				x < 3 && y < 3 &&
+				g.round.Board[x][y] == "" {
+
+				switch g.round.Phase {
+
+				case game.PhaseTry:
+					// First click: choose a secret cell.
+					g.round.Try(x, y)
+
+				case game.PhaseGuess:
+					// Second click: guess the secret cell.
+					g.round.Guess(x, y)
+
+					// Update the visible board.
+					g.refreshBoard()
 				}
 			}
 		}
@@ -75,34 +92,80 @@ func (g *Client) Update() error {
 		os.Exit(0)
 	}
 
-	if g.round.BotEnabled && g.round.Win == "" {
-		if g.round.CurrentPlayer() == g.round.BotSymbol {
+	if g.round.BotEnabled &&
+		g.round.State == game.StateGame &&
+		g.round.CurrentActor() == g.round.BotSymbol {
 
-			move := g.bot.GetMove(g.round.Board)
+		switch g.round.Phase {
 
-			ui.DrawSymbol(
-				g.gameImage,
-				g.assets,
-				move.X,
-				move.Y,
+		case game.PhaseTry:
+
+			move := g.bot.PlayTry(
+				g.round.Board,
 				g.round.BotSymbol,
+				g.round.PlayerSymbol,
 			)
 
-			g.round.Play(move.X, move.Y)
+			if move.X >= 0 && move.Y >= 0 {
+				g.round.Try(move.X, move.Y)
+			}
+
+		case game.PhaseGuess:
+
+			move := g.bot.PlayGuess(
+				g.round.Board,
+				g.round.BotSymbol,
+				g.round.PlayerSymbol,
+			)
+
+			if move.X >= 0 && move.Y >= 0 {
+				g.round.Guess(move.X, move.Y)
+
+				g.refreshBoard()
+			}
 		}
 	}
+
 	return nil
+}
+
+// refreshBoard redraws the symbols actually placed on the board.
+func (g *Client) refreshBoard() {
+	g.gameImage.Clear()
+
+	for x := 0; x < 3; x++ {
+		for y := 0; y < 3; y++ {
+			symbol := g.round.Board[x][y]
+
+			if symbol != "" {
+				ui.DrawSymbol(
+					g.gameImage,
+					g.assets,
+					x,
+					y,
+					symbol,
+				)
+			}
+		}
+	}
 }
 
 // Draw renders the current game state for one Ebitengine frame.
 func (g *Client) Draw(screen *ebiten.Image) {
 	ui.RenderGame(screen, g.gameImage, g.assets, ui.RenderState{
 		State:   uiState(g.round.State),
-		Playing: g.round.Playing,
+		Playing: g.round.CurrentActor(),
 		PointsO: g.round.PointsO,
 		PointsX: g.round.PointsX,
 		Win:     g.round.Win,
 	})
+	phase := "TRY"
+
+	if g.round.Phase == game.PhaseGuess {
+		phase = "GUESS"
+	}
+
+	fmt.Println("Phase actuelle :", phase)
 }
 
 // uiState converts the game state to the renderer's independent state type.
