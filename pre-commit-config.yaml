@@ -1,0 +1,15 @@
+repos:
+  - repo: local
+    hooks:
+      - id: gofmt
+        name: Check Go formatting
+        entry: gofmt -l
+        language: system
+        types: [go]
+
+      - id: golangci-lint
+        name: Go static analysis
+        entry: golangci-lint run ./...
+        language: system
+        pass_filenames: false
+        always_run: true
