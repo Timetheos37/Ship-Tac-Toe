@@ -19,7 +19,7 @@ repos:
     hooks:
       - id: golangci-lint
         name: Go static analysis
-        entry: golangci-lint run ./...
+        entry: golangci-lint run --fix ./...
         language: golang
         pass_filenames: false
         always_run: true

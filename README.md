@@ -75,8 +75,10 @@ pre-commit run --all-files
   not correctly formatted;
 - `go-tests`: runs `go test ./tests/...` on every commit, even if no test
   file is staged, because this check is configured with `always_run: true`;
-- `golangci-lint`: runs `golangci-lint run ./...` using the external,
-  pinned golangci-lint v2 hook environment.
+- `golangci-lint`: runs `golangci-lint run --fix ./...` using the external,
+  pinned golangci-lint v2 hook environment. Fixable findings may modify files;
+  pre-commit will report and, depending on the hook result, may require the
+  modified files to be staged and the commit to be retried.
 
 The linter reads [.golangci.yml](.golangci.yml), whose `version: "2"`
 entry requires golangci-lint v2. To verify the configuration and run the
