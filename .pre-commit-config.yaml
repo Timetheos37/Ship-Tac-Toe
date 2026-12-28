@@ -7,6 +7,13 @@ repos:
         language: system
         types: [go]
 
+      - id: go-tests
+        name: Run tests
+        entry: go test ./tests/...
+        language: system
+        pass_filenames: false
+        always_run: true
+
   - repo: https://github.com/golangci/golangci-lint
     rev: v2.16.0
     hooks:

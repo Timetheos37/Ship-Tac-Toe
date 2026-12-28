@@ -38,8 +38,8 @@ before integrating your changes.
 
 ## Pre-commit and Go linting
 
-The repository uses pre-commit to check formatting and run golangci-lint
-before a commit. The golangci-lint hook is externalized: pre-commit uses
+The repository uses pre-commit to check formatting, run the tests and run
+golangci-lint before a commit. The golangci-lint hook is externalized: pre-commit uses
 the [golangci-lint repository](https://github.com/golangci/golangci-lint)
 at the pinned `v2.16.0` revision and prepares a dedicated Go environment.
 This avoids depending on a golangci-lint binary installed on the
@@ -69,10 +69,12 @@ pre-commit validate-config
 pre-commit run --all-files
 ```
 
-`.pre-commit-config.yaml` contains two hooks:
+`.pre-commit-config.yaml` contains three hooks:
 
 - `gofmt`: checks all Go files passed by pre-commit and fails if a file is
   not correctly formatted;
+- `go-tests`: runs `go test ./tests/...` on every commit, even if no test
+  file is staged, because this check is configured with `always_run: true`;
 - `golangci-lint`: runs `golangci-lint run ./...` using the external,
   pinned golangci-lint v2 hook environment.
 
