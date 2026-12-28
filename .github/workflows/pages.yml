@@ -48,7 +48,6 @@ jobs:
           path: public
 
   deploy:
-    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
     environment:
