@@ -292,9 +292,21 @@ func (g *Client) Draw(screen *ebiten.Image) {
 		Status:     g.lanStatus,
 		GuestURL:   g.lanGuestURL,
 		LANEnabled: g.round.LANEnabled,
-		LocalTurn:  g.round.LANEnabled && g.round.CurrentActor() == g.localSym,
+		BotEnabled: g.round.BotEnabled,
+		LocalTurn:  g.localTurn(),
 		Action:     g.currentActionText(),
 	})
+}
+
+// localTurn reports whether the human-controlled side can act.
+func (g *Client) localTurn() bool {
+	if g.round.LANEnabled {
+		return g.round.CurrentActor() == g.localSym
+	}
+	if g.round.BotEnabled {
+		return g.round.CurrentActor() == g.round.PlayerSymbol
+	}
+	return true
 }
 
 // currentActionText returns the name of the action currently in progress.

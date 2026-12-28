@@ -35,8 +35,8 @@ type Assets struct {
 	NormalText    font.Face     // normal text face
 	BigText       font.Face     // large text face
 	Board         *ebiten.Image // default 3x3 board grid
-	ActiveBoard   *ebiten.Image // board grid shown when the local LAN player can act
-	InactiveBoard *ebiten.Image // board grid shown while the remote LAN player can act
+	ActiveBoard   *ebiten.Image // board grid shown when the local human player can act
+	InactiveBoard *ebiten.Image // board grid shown while a remote player or bot can act
 	Circle        *ebiten.Image // circle symbol
 	Cross         *ebiten.Image // cross symbol
 }

@@ -209,34 +209,120 @@ LAN/WebSocket player. Press `R` to reset and `Escape` to quit.
 
 ## LAN/WebSocket play
 
-The WebSocket server and static Web client are served by the same Go process:
+GitHub Pages peut héberger le client Web, mais pas le serveur WebSocket Go.
+Pour jouer à distance, il faut donc publier le client sur GitHub Pages et
+connecter ce client à un serveur WebSocket accessible via HTTPS/WSS.
+
+### Option locale : serveur + navigateur sur le même réseau
+
+1. Depuis la racine du dépôt, compile le client WebAssembly :
 
 ```bash
 GOOS=js GOARCH=wasm go build -o web/main.wasm ./cmd/client
-go run ./cmd/server -dir web -listen 0.0.0.0:8080
 ```
 
-Open two browser instances on `http://<server-address>:8080` with:
+2. Lance le serveur avec les fichiers Web :
 
-- host: `/?role=host`
-- guest: `/?role=guest`
+```bash
+go run ./cmd/server -dir web -listen localhost:8080
+```
 
-When both roles connect, the server starts the LAN session.
+3. Ouvre deux fenêtres sur le serveur local :
 
-A site hosted on GitHub Pages cannot provide this repository's WebSocket
-server. An HTTPS page can only connect to a compatible secure WebSocket
-(`wss://`) and browsers block insecure `ws://` connections from HTTPS pages.
-To test GitHub Pages, deploy a separate WSS relay and pass its URL in the page
-query string:
+- Hôte : `http://localhost:8080/?role=host`
+- Invité : `http://localhost:8080/?role=guest`
+
+Le serveur lance la session LAN dès que les deux rôles sont connectés.
+
+### Option 1 : Cloudflare Quick Tunnel
+
+Cette option donne au serveur lancé sur ton PC une adresse publique HTTPS,
+sans compte Cloudflare, sans certificat à gérer et sans avoir besoin que
+l'invité soit sur le même Wi-Fi. L'adresse du tunnel change à chaque
+lancement.
+
+1. Installe `cloudflared`.
+
+2. Compile le client puis lance le serveur sur `localhost:8080` :
+
+```bash
+GOOS=js GOARCH=wasm go build -o web/main.wasm ./cmd/client
+go run ./cmd/server -dir web -listen localhost:8080
+```
+
+Le serveur doit être lancé sur `localhost:8080` : le tunnel pointe vers cette
+adresse.
+
+3. Dans un autre terminal, lance le tunnel :
+
+```bash
+cloudflared tunnel --url http://localhost:8080
+```
+
+Cloudflare affiche une adresse HTTPS semblable à :
 
 ```text
-https://<github-pages-site>/ ?role=host&server=wss://<relay-host>
+https://xxxx.trycloudflare.com
 ```
 
-The server URL must be URL-encoded when using characters that have a special
-meaning in query strings. The local HTTP server URL should be used with
-`http://` static hosting and `ws://`, for example `?server=ws://192.168.1.10:8080`.
-GitHub Pages alone cannot be used as the WebSocket backend.
+4. Remplace `https://` par `wss://`. Exemple :
+
+```text
+https://xxxx.trycloudflare.com
+wss://xxxx.trycloudflare.com
+```
+
+Ne construis pas une adresse contenant `wss://https://`. Ouvre ensuite le
+jeu GitHub Pages avec le serveur et le rôle hôte :
+
+```text
+https://timetheos37.github.io/Ship-Tac-Toe/?server=wss://xxxx.trycloudflare.com&role=host
+```
+
+Le lien doit utiliser l'adresse actuelle du tunnel. Si elle change,
+remplace-la dans l'URL.
+
+5. Pour l'invité, utilise la même adresse `server` avec `role=guest` :
+
+```text
+https://timetheos37.github.io/Ship-Tac-Toe/?server=wss://xxxx.trycloudflare.com&role=guest
+```
+
+Le lien peut aussi être généré depuis l'écran d'attente. Vérifie qu'il
+contient bien l'adresse `.trycloudflare.com` actuelle.
+
+Laisse ton PC et le serveur allumés pendant la partie. Arrête les processus
+avec `Ctrl+C` à la fin.
+
+### Option 2 : Render
+
+Cette option héberge le serveur en ligne, sans avoir à garder ton PC allumé.
+Un serveur gratuit Render peut s'endormir après environ 15 minutes sans
+activité et prendre environ une minute à se réveiller. Render fournit son
+port via la variable d'environnement `PORT` et s'occupe du certificat HTTPS.
+
+1. Connecte le dépôt GitHub à Render.
+2. Crée un **Web Service**.
+3. Configure le serveur pour écouter sur la variable `PORT`, par exemple :
+
+```bash
+go run ./cmd/server -dir web -listen :$PORT
+```
+
+4. Une fois le service déployé, récupère son adresse `https://...`.
+5. Remplace `https://` par `wss://` pour construire l'adresse WebSocket.
+6. Ouvre GitHub Pages avec cette adresse :
+
+```text
+https://timetheos37.github.io/Ship-Tac-Toe/?server=wss://ton-service.onrender.com&role=host
+```
+
+Pour l'invité, change `role=host` en `role=guest`.
+
+GitHub Pages nécessite toujours une connexion sécurisée `wss://`; une adresse
+`ws://` ou une URL locale privée ne fonctionnera pas depuis une page HTTPS.
+Une adresse `wss://https://...` est incorrecte : il faut remplacer le préfixe,
+pas les concaténer.
 
 ## Support
 

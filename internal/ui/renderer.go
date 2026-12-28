@@ -68,13 +68,55 @@ type RenderState struct {
 	Status     string // Status contains an optional LAN status or error message.
 	GuestURL   string // GuestURL is the shareable browser URL for the guest.
 	LANEnabled bool   // LANEnabled indicates whether LAN turn colors apply.
-	LocalTurn  bool   // LocalTurn indicates that the local LAN player can act.
+	BotEnabled bool   // BotEnabled indicates whether bot turn colors apply.
+	LocalTurn  bool   // LocalTurn indicates that the local human player can act.
 	Action     string // Action is the current Try or Guess action.
 }
 
 // LANCopyButtonAt returns whether x and y are inside the guest-link copy button.
 func LANCopyButtonAt(x, y int) bool {
-	return x >= 100 && x < 380 && y >= 330 && y < 375
+	return x >= 100 && x < 380 && y >= 350 && y < 395
+}
+
+// wrapText breaks text to fit within maxWidth. It is intended for strings
+// such as URLs that have no whitespace where a normal word wrapper would fail.
+func wrapText(face font.Face, value string, maxWidth float64) []string {
+	if value == "" {
+		return nil
+	}
+
+	lines := make([]string, 0)
+	current := ""
+	currentWidth := float64(0)
+	for _, r := range value {
+		advance, ok := face.GlyphAdvance(r)
+		if !ok {
+			continue
+		}
+		runeWidth := float64(advance) / 64
+		if current != "" && currentWidth+runeWidth > maxWidth {
+			lines = append(lines, current)
+			current = ""
+			currentWidth = 0
+		}
+		current += string(r)
+		currentWidth += runeWidth
+	}
+	if current != "" {
+		lines = append(lines, current)
+	}
+	return lines
+}
+
+func textWidth(face font.Face, value string) float64 {
+	width := float64(0)
+	for _, r := range value {
+		advance, ok := face.GlyphAdvance(r)
+		if ok {
+			width += float64(advance) / 64
+		}
+	}
+	return width
 }
 
 // DrawKeyProgress draws the progress message for a held key.
@@ -137,22 +179,36 @@ func RenderGame(screen *ebiten.Image, gameImage *ebiten.Image, assets *Assets, s
 		opWaiting.GeoM.Translate(100, 220)
 		text.Draw(screen, "Waiting for another player...", text.NewGoXFace(assets.NormalText), opWaiting)
 		if state.GuestURL != "" {
-			opURL := &text.DrawOptions{}
-			opURL.PrimaryAlign = text.AlignCenter
-			opURL.GeoM.Translate(float64(BoardSize)/2, 280)
-			opURL.ColorScale.ScaleWithColor(color.White)
-			text.Draw(screen, state.GuestURL, text.NewGoXFace(assets.NormalText), opURL)
+			lines := wrapText(assets.NormalText, state.GuestURL, 280)
+			const maxURLLines = 5
+			if len(lines) > maxURLLines {
+				lines = lines[:maxURLLines]
+				last := []rune(lines[maxURLLines-1])
+				for len(last) > 0 && textWidth(assets.NormalText, string(last)+"...") > 280 {
+					last = last[:len(last)-1]
+				}
+				lines[maxURLLines-1] = string(last) + "..."
+			}
+			lineSpacing := float64(assets.NormalText.Metrics().Height) / 64
+			for i, line := range lines {
+				opURL := &text.DrawOptions{
+					LayoutOptions: text.LayoutOptions{PrimaryAlign: text.AlignCenter},
+				}
+				opURL.GeoM.Translate(float64(WindowWidth)/2, 250+float64(i)*lineSpacing)
+				opURL.ColorScale.ScaleWithColor(color.White)
+				text.Draw(screen, line, text.NewGoXFace(assets.NormalText), opURL)
+			}
 		}
 		copyColor := color.RGBA{R: 77, G: 73, B: 80, A: 255}
 		mx, my := ebiten.CursorPosition()
 		if LANCopyButtonAt(mx, my) {
 			copyColor = color.RGBA{R: 148, G: 123, B: 86, A: 255}
 		}
-		vector.FillRect(screen, 100, 330, 280, 45, copyColor, false)
+		vector.FillRect(screen, 100, 350, 280, 45, copyColor, false)
 		opCopy := &text.DrawOptions{
 			LayoutOptions: text.LayoutOptions{PrimaryAlign: text.AlignCenter},
 		}
-		opCopy.GeoM.Translate(240, 342)
+		opCopy.GeoM.Translate(240, 362)
 		opCopy.ColorScale.ScaleWithColor(color.White)
 		text.Draw(screen, "Copy guest link", text.NewGoXFace(assets.NormalText), opCopy)
 		return
@@ -176,7 +232,7 @@ func RenderGame(screen *ebiten.Image, gameImage *ebiten.Image, assets *Assets, s
 	// Draw the static board first, then overlay the image that contains the
 	// symbols already placed during the current round.
 	board := assets.Board
-	if state.LANEnabled && state.State == StateGame {
+	if (state.LANEnabled || state.BotEnabled) && state.State == StateGame {
 		if state.LocalTurn {
 			board = assets.ActiveBoard
 		} else {
