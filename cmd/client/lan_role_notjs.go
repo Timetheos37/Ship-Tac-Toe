@@ -13,3 +13,19 @@ func lanRole() string {
 	}
 	return "host"
 }
+
+// hasExplicitLANRole reports whether a native guest role is configured.
+func hasExplicitLANRole() bool {
+	return os.Getenv("LAN_ROLE") == "guest" || os.Getenv("LAN_ROLE") == "host"
+}
+
+// setHostRoleURL has no URL to update for a native client.
+func setHostRoleURL() {}
+
+// guestURL returns an empty link for a native client.
+func guestURL() string {
+	return ""
+}
+
+// copyGuestURL has no browser clipboard for a native client.
+func copyGuestURL(string) {}

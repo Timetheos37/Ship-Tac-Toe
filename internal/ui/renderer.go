@@ -14,6 +14,9 @@ import (
 // WindowHeight is the height of the client window.
 const WindowHeight = 600
 
+// WindowWidth is the width of the client window.
+const WindowWidth = 480
+
 const (
 	menuOptionX      = 100
 	menuOptionWidth  = 280
@@ -63,9 +66,15 @@ type RenderState struct {
 	PointsX    int    // PointsX is X's score.
 	Win        string // Win is the winner name or an empty string.
 	Status     string // Status contains an optional LAN status or error message.
+	GuestURL   string // GuestURL is the shareable browser URL for the guest.
 	LANEnabled bool   // LANEnabled indicates whether LAN turn colors apply.
 	LocalTurn  bool   // LocalTurn indicates that the local LAN player can act.
 	Action     string // Action is the current Try or Guess action.
+}
+
+// LANCopyButtonAt returns whether x and y are inside the guest-link copy button.
+func LANCopyButtonAt(x, y int) bool {
+	return x >= 100 && x < 380 && y >= 330 && y < 375
 }
 
 // DrawKeyProgress draws the progress message for a held key.
@@ -127,6 +136,25 @@ func RenderGame(screen *ebiten.Image, gameImage *ebiten.Image, assets *Assets, s
 		opWaiting := &text.DrawOptions{}
 		opWaiting.GeoM.Translate(100, 220)
 		text.Draw(screen, "Waiting for another player...", text.NewGoXFace(assets.NormalText), opWaiting)
+		if state.GuestURL != "" {
+			opURL := &text.DrawOptions{}
+			opURL.PrimaryAlign = text.AlignCenter
+			opURL.GeoM.Translate(float64(BoardSize)/2, 280)
+			opURL.ColorScale.ScaleWithColor(color.White)
+			text.Draw(screen, state.GuestURL, text.NewGoXFace(assets.NormalText), opURL)
+		}
+		copyColor := color.RGBA{R: 77, G: 73, B: 80, A: 255}
+		mx, my := ebiten.CursorPosition()
+		if LANCopyButtonAt(mx, my) {
+			copyColor = color.RGBA{R: 148, G: 123, B: 86, A: 255}
+		}
+		vector.FillRect(screen, 100, 330, 280, 45, copyColor, false)
+		opCopy := &text.DrawOptions{
+			LayoutOptions: text.LayoutOptions{PrimaryAlign: text.AlignCenter},
+		}
+		opCopy.GeoM.Translate(240, 342)
+		opCopy.ColorScale.ScaleWithColor(color.White)
+		text.Draw(screen, "Copy guest link", text.NewGoXFace(assets.NormalText), opCopy)
 		return
 	}
 
@@ -245,7 +273,7 @@ func RenderGame(screen *ebiten.Image, gameImage *ebiten.Image, assets *Assets, s
 	for _, segment := range scoreSegments {
 		scoreWidth += float64(font.MeasureString(assets.NormalText, segment.text)) / 64
 	}
-	scoreX := float64(BoardSize)/2 - scoreWidth/2
+	scoreX := float64(WindowWidth)/2 - scoreWidth/2
 	scoreY := float64(WindowHeight-5) - ascent
 	scoreFace := text.NewGoXFace(assets.NormalText)
 	for _, segment := range scoreSegments {
@@ -277,7 +305,7 @@ func RenderGame(screen *ebiten.Image, gameImage *ebiten.Image, assets *Assets, s
 // DrawSymbol draws sym at board coordinates x, y on gameImage.
 func DrawSymbol(gameImage *ebiten.Image, assets *Assets, x, y int, sym string) {
 	op := &ebiten.DrawImageOptions{}
-	op.GeoM.Translate(float64(x*160+7), float64(y*160+7))
+	op.GeoM.Translate(float64(x*CellSize+7), float64(y*CellSize+7))
 
 	switch sym {
 	case "O":

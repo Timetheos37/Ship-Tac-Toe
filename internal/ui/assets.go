@@ -11,7 +11,10 @@ import (
 )
 
 // BoardSize is the width and height of the game board.
-const BoardSize = 480
+const BoardSize = 420
+
+// CellSize is the width and height of one board cell.
+const CellSize = BoardSize / 3
 
 var (
 	activeBoardColor   = color.RGBA{R: 148, G: 123, B: 86, A: 255}
@@ -95,8 +98,8 @@ func LoadAssets() (*Assets, error) {
 		Board:         board,
 		ActiveBoard:   activeBoard,
 		InactiveBoard: inactiveBoard,
-		Circle:        BuildCircle(160, 6, color.RGBA{210, 211, 38, 255}),
-		Cross:         BuildCross(160, 6, color.RGBA{100, 92, 245, 255}),
+		Circle:        BuildCircle(CellSize, 6, color.RGBA{210, 211, 38, 255}),
+		Cross:         BuildCross(CellSize, 6, color.RGBA{100, 92, 245, 255}),
 	}, nil
 }
 

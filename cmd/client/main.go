@@ -15,14 +15,15 @@ import (
 
 // Client adapts the round state and assets to Ebitengine's Game interface.
 type Client struct {
-	round     *game.Round
-	bot       *bot.Bot
-	assets    *ui.Assets
-	gameImage *ebiten.Image
-	lanConn   *network.Conn
-	lanRole   string
-	localSym  string
-	lanStatus string
+	round       *game.Round
+	bot         *bot.Bot
+	assets      *ui.Assets
+	gameImage   *ebiten.Image
+	lanConn     *network.Conn
+	lanRole     string
+	localSym    string
+	lanStatus   string
+	lanGuestURL string
 }
 
 // Update advances the game state for one Ebitengine update.
@@ -38,7 +39,7 @@ func (g *Client) Update() error {
 		}
 
 		if inpututil.IsKeyJustPressed(ebiten.Key2) {
-			g.startLAN()
+			g.startLAN(true)
 			return nil
 		}
 
@@ -50,7 +51,7 @@ func (g *Client) Update() error {
 				g.round.LANEnabled = false
 				g.Init()
 			case 2:
-				g.startLAN()
+				g.startLAN(true)
 			}
 		}
 
@@ -59,6 +60,12 @@ func (g *Client) Update() error {
 
 	if g.round.State == game.StateLANWaiting {
 		g.pollLANMessages()
+		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+			mx, my := ebiten.CursorPosition()
+			if ui.LANCopyButtonAt(mx, my) {
+				copyGuestURL(g.lanGuestURL)
+			}
+		}
 		return nil
 	}
 
@@ -78,8 +85,8 @@ func (g *Client) Update() error {
 
 			mx -= ui.BoardOffsetX
 			my -= ui.BoardOffsetY
-			x := mx / 160
-			y := my / 160
+			x := mx / ui.CellSize
+			y := my / ui.CellSize
 
 			if mx >= 0 && my >= 0 &&
 				x < 3 && y < 3 &&
@@ -169,11 +176,15 @@ func (g *Client) Update() error {
 }
 
 // startLAN configures the local LAN role and connects to the WebSocket server.
-func (g *Client) startLAN() {
+func (g *Client) startLAN(setHostURL bool) {
+	if setHostURL {
+		setHostRoleURL()
+	}
 	g.round.BotEnabled = false
 	g.round.LANEnabled = true
 	g.round.State = game.StateLANWaiting
 	g.lanRole = lanRole()
+	g.lanGuestURL = guestURL()
 	g.localSym = "X"
 	if g.lanRole == "host" {
 		g.localSym = "O"
@@ -279,6 +290,7 @@ func (g *Client) Draw(screen *ebiten.Image) {
 		PointsX:    g.round.PointsX,
 		Win:        g.round.Win,
 		Status:     g.lanStatus,
+		GuestURL:   g.lanGuestURL,
 		LANEnabled: g.round.LANEnabled,
 		LocalTurn:  g.round.LANEnabled && g.round.CurrentActor() == g.localSym,
 		Action:     g.currentActionText(),
@@ -325,7 +337,7 @@ func (g *Client) Init() {
 
 // Layout returns the logical size of the game screen.
 func (g *Client) Layout(int, int) (int, int) {
-	return ui.BoardSize, ui.WindowHeight
+	return ui.WindowWidth, ui.WindowHeight
 }
 
 func main() {
@@ -339,7 +351,10 @@ func main() {
 		assets:    assets,
 		gameImage: ebiten.NewImage(ui.BoardSize, ui.BoardSize),
 	}
-	ebiten.SetWindowSize(ui.BoardSize, ui.WindowHeight)
+	if hasExplicitLANRole() {
+		ebitenClient.startLAN(false)
+	}
+	ebiten.SetWindowSize(ui.WindowWidth, ui.WindowHeight)
 	ebiten.SetWindowTitle("TicTacToe")
 	if err := ebiten.RunGame(ebitenClient); err != nil {
 		log.Fatal(err)
