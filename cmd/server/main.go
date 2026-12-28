@@ -18,6 +18,9 @@ var upgrader = websocket.Upgrader{
 	CheckOrigin: func(*http.Request) bool { return true },
 }
 
+// StartMessage signals that both LAN roles are connected.
+const StartMessage = byte(0xff)
+
 // lanSession stores the two roles in the active LAN session.
 type lanSession struct {
 	mu    sync.Mutex
@@ -55,8 +58,8 @@ func (s *lanSession) websocketHandler(w http.ResponseWriter, r *http.Request) {
 	host := s.roles["host"]
 	guest := s.roles["guest"]
 	if host != nil && guest != nil {
-		_ = host.WriteMessage(websocket.BinaryMessage, []byte{0xff})
-		_ = guest.WriteMessage(websocket.BinaryMessage, []byte{0xff})
+		_ = host.WriteMessage(websocket.BinaryMessage, []byte{StartMessage})
+		_ = guest.WriteMessage(websocket.BinaryMessage, []byte{StartMessage})
 	}
 	s.mu.Unlock()
 

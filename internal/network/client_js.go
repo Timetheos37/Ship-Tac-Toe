@@ -18,6 +18,7 @@ const (
 type Conn struct {
 	socket   js.Value
 	messages chan []byte
+	errors   chan error
 	close    sync.Once
 }
 
@@ -25,20 +26,30 @@ type Conn struct {
 // returns a browser WebSocket connection.
 func Dial(role string) (*Conn, error) {
 	location := js.Global().Get("location")
-	scheme := "ws"
-	if location.Get("protocol").String() == "https:" {
-		scheme = "wss"
+	params := js.Global().Get("URLSearchParams").New(location.Get("search"))
+	server := params.Call("get", "server")
+	var u url.URL
+	if server.Type() == js.TypeString && server.String() != "" {
+		parsed, err := url.Parse(server.String())
+		if err != nil {
+			return nil, fmt.Errorf("parse LAN server URL: %w", err)
+		}
+		u = *parsed
+		u.Path = "/ws"
+	} else {
+		scheme := "ws"
+		if location.Get("protocol").String() == "https:" {
+			scheme = "wss"
+		}
+		u = url.URL{Scheme: scheme, Host: location.Get("host").String(), Path: "/ws"}
 	}
-	u := url.URL{
-		Scheme:   scheme,
-		Host:     location.Get("host").String(),
-		Path:     "/ws",
-		RawQuery: "role=" + url.QueryEscape(role),
-	}
+	query := u.Query()
+	query.Set("role", role)
+	u.RawQuery = query.Encode()
 	socket := js.Global().Get("WebSocket").New(u.String())
 	socket.Set("binaryType", "arraybuffer")
 
-	conn := &Conn{socket: socket, messages: make(chan []byte, 16)}
+	conn := &Conn{socket: socket, messages: make(chan []byte, 16), errors: make(chan error, 1)}
 	socket.Set("onmessage", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		data := args[0].Get("data")
 		if data.Type() == js.TypeObject {
@@ -53,6 +64,13 @@ func Dial(role string) (*Conn, error) {
 		close(conn.messages)
 		return nil
 	}))
+	socket.Set("onerror", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		select {
+		case conn.errors <- fmt.Errorf("browser WebSocket connection error"):
+		default:
+		}
+		return nil
+	}))
 	if socket.IsUndefined() {
 		return nil, fmt.Errorf("browser WebSocket is unavailable")
 	}
@@ -62,6 +80,11 @@ func Dial(role string) (*Conn, error) {
 // Messages returns the channel of received one-byte binary messages.
 func (c *Conn) Messages() <-chan []byte {
 	return c.messages
+}
+
+// Errors returns browser WebSocket connection errors.
+func (c *Conn) Errors() <-chan error {
+	return c.errors
 }
 
 // Send sends message as one binary byte and returns a WebSocket send error.

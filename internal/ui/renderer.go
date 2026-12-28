@@ -19,6 +19,8 @@ type State int
 const (
 	StateMenu State = iota
 	StateLANWaiting
+	StateLANError
+	StateLANDisconnected
 	StateGame
 	StateGameOver
 )
@@ -30,6 +32,7 @@ type RenderState struct {
 	PointsO int    // PointsO is O's score.
 	PointsX int    // PointsX is X's score.
 	Win     string // Win is the winner name or an empty string.
+	Status  string // Status contains an optional LAN status or error message.
 }
 
 // DrawKeyProgress draws the progress message for a held key.
@@ -73,11 +76,26 @@ func RenderGame(screen *ebiten.Image, gameImage *ebiten.Image, assets *Assets, s
 	if state.State == StateLANWaiting {
 		op := &text.DrawOptions{}
 		op.GeoM.Translate(100, 150)
-		text.Draw(screen, "LAN multiplayer selected", text.NewGoXFace(assets.NormalText), op)
+		text.Draw(screen, "Session open!", text.NewGoXFace(assets.NormalText), op)
 
 		opWaiting := &text.DrawOptions{}
 		opWaiting.GeoM.Translate(100, 220)
-		text.Draw(screen, "Waiting for LAN implementation", text.NewGoXFace(assets.NormalText), opWaiting)
+		text.Draw(screen, "Waiting for another player...", text.NewGoXFace(assets.NormalText), opWaiting)
+		return
+	}
+
+	if state.State == StateLANError || state.State == StateLANDisconnected {
+		op := &text.DrawOptions{}
+		op.GeoM.Translate(100, 150)
+		title := "LAN connection error"
+		if state.State == StateLANDisconnected {
+			title = "Opponent disconnected"
+		}
+		text.Draw(screen, title, text.NewGoXFace(assets.NormalText), op)
+
+		opStatus := &text.DrawOptions{}
+		opStatus.GeoM.Translate(100, 220)
+		text.Draw(screen, state.Status, text.NewGoXFace(assets.NormalText), opStatus)
 		return
 	}
 

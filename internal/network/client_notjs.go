@@ -20,6 +20,7 @@ const (
 type Conn struct {
 	socket   *websocket.Conn
 	messages chan []byte
+	errors   chan error
 	close    sync.Once
 }
 
@@ -36,7 +37,7 @@ func Dial(role string) (*Conn, error) {
 		return nil, fmt.Errorf("dial LAN server: %w", err)
 	}
 
-	conn := &Conn{socket: socket, messages: make(chan []byte, 16)}
+	conn := &Conn{socket: socket, messages: make(chan []byte, 16), errors: make(chan error, 1)}
 	go conn.read()
 	return conn, nil
 }
@@ -47,6 +48,10 @@ func (c *Conn) read() {
 	for {
 		messageType, payload, err := c.socket.ReadMessage()
 		if err != nil {
+			select {
+			case c.errors <- err:
+			default:
+			}
 			close(c.messages)
 			return
 		}
@@ -59,6 +64,11 @@ func (c *Conn) read() {
 // Messages returns the channel of received one-byte binary messages.
 func (c *Conn) Messages() <-chan []byte {
 	return c.messages
+}
+
+// Errors returns connection errors and remote disconnections.
+func (c *Conn) Errors() <-chan error {
+	return c.errors
 }
 
 // Send sends message as one binary byte and returns a WebSocket write error.

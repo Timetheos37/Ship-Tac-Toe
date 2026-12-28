@@ -10,10 +10,12 @@ type State int
 
 // State values identify the menu, active game, and game-over phases.
 const (
-	StateMenu        State = iota // StateMenu shows the game-mode selection.
-	StateLANWaiting               // StateLANWaiting waits for a LAN opponent.
-	StateGameRunning              // StateGame indicates that a round is in progress.
-	StateGameOver                 // StateGameOver indicates that a round has ended.
+	StateMenu            State = iota // StateMenu shows the game-mode selection.
+	StateLANWaiting                   // StateLANWaiting waits for a LAN opponent.
+	StateLANError                     // StateLANError indicates an LAN connection failure.
+	StateLANDisconnected              // StateLANDisconnected indicates that the opponent disconnected.
+	StateGameRunning                  // StateGame indicates that a round is in progress.
+	StateGameOver                     // StateGameOver indicates that a round has ended.
 )
 
 // Phase identifies the current Try & Guess step.

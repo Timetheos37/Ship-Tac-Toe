@@ -200,8 +200,39 @@ GOOS=js GOARCH=wasm go build -o web/main.wasm ./cmd/client
 go run ./cmd/server -dir web -listen :8080
 ```
 
-In the game menu, press `1` for a two-player game or `2` for a game
-against the AI. Press `R` to reset and `Escape` to quit.
+In the game menu, press `1` for a game against the computer or `2` for a
+LAN/WebSocket player. Press `R` to reset and `Escape` to quit.
+
+## LAN/WebSocket play
+
+The WebSocket server and static Web client are served by the same Go process:
+
+```bash
+GOOS=js GOARCH=wasm go build -o web/main.wasm ./cmd/client
+go run ./cmd/server -dir web -listen 0.0.0.0:8080
+```
+
+Open two browser instances on `http://<server-address>:8080` with:
+
+- host: `/?role=host`
+- guest: `/?role=guest`
+
+When both roles connect, the server starts the LAN session.
+
+A site hosted on GitHub Pages cannot provide this repository's WebSocket
+server. An HTTPS page can only connect to a compatible secure WebSocket
+(`wss://`) and browsers block insecure `ws://` connections from HTTPS pages.
+To test GitHub Pages, deploy a separate WSS relay and pass its URL in the page
+query string:
+
+```text
+https://<github-pages-site>/ ?role=host&server=wss://<relay-host>
+```
+
+The server URL must be URL-encoded when using characters that have a special
+meaning in query strings. The local HTTP server URL should be used with
+`http://` static hosting and `ws://`, for example `?server=ws://192.168.1.10:8080`.
+GitHub Pages alone cannot be used as the WebSocket backend.
 
 ## Support
 

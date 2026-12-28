@@ -23,6 +23,7 @@ type Client struct {
 	lanConn   *network.Conn
 	lanRole   string
 	localSym  string
+	lanStatus string
 }
 
 // Update advances the game state for one Ebitengine update.
@@ -51,6 +52,8 @@ func (g *Client) Update() error {
 				g.lanConn = conn
 			} else {
 				log.Printf("LAN connection failed: %v", err)
+				g.lanStatus = err.Error()
+				g.round.State = game.StateLANError
 			}
 			return nil
 		}
@@ -173,9 +176,14 @@ func (g *Client) pollLANMessages() {
 		return
 	}
 	select {
+	case err := <-g.lanConn.Errors():
+		g.lanStatus = err.Error()
+		g.round.State = game.StateLANDisconnected
+		return
 	case payload, ok := <-g.lanConn.Messages():
 		if !ok {
-			g.round.State = game.StateLANWaiting
+			g.lanStatus = "The LAN server closed the connection."
+			g.round.State = game.StateLANDisconnected
 			return
 		}
 		if len(payload) != 1 {
@@ -252,6 +260,7 @@ func (g *Client) Draw(screen *ebiten.Image) {
 		PointsO: g.round.PointsO,
 		PointsX: g.round.PointsX,
 		Win:     g.round.Win,
+		Status:  g.lanStatus,
 	})
 	phase := "TRY"
 
@@ -269,6 +278,10 @@ func uiState(state game.State) ui.State {
 		return ui.StateMenu
 	case game.StateLANWaiting:
 		return ui.StateLANWaiting
+	case game.StateLANError:
+		return ui.StateLANError
+	case game.StateLANDisconnected:
+		return ui.StateLANDisconnected
 	case game.StateGameRunning:
 		return ui.StateGame
 	case game.StateGameOver:
