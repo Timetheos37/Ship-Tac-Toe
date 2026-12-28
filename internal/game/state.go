@@ -10,9 +10,9 @@ type State int
 
 // State values identify the menu, active game, and game-over phases.
 const (
-	StateMenu     State = iota // StateMenu shows the game-mode selection.
-	StateGame                  // StateGame indicates that a round is in progress.
-	StateGameOver              // StateGameOver indicates that a round has ended.
+	StateMenu        State = iota // StateMenu shows the game-mode selection.
+	StateGameRunning              // StateGame indicates that a round is in progress.
+	StateGameOver                 // StateGameOver indicates that a round has ended.
 )
 
 // Phase identifies the current Try & Guess step.
@@ -36,7 +36,7 @@ type Round struct {
 	BotEnabled     bool         // BotEnabled indicates whether the bot is active.
 	BotSymbol      string       // BotSymbol is the symbol used by the bot.
 	PlayerSymbol   string       // PlayerSymbol is the symbol used by the human player.
-	Phase          Phase
+	CurrentPhase   Phase
 	TryCell        Cell
 	TryPlayer      string
 }
@@ -78,8 +78,8 @@ func (m *Round) Load() {
 	m.MoveCount = 0
 	m.Playing = m.StartingPlayer
 	m.Win = ""
-	m.State = StateGame
-	m.Phase = PhaseTry
+	m.State = StateGameRunning
+	m.CurrentPhase = PhaseTry
 	m.TryCell = Cell{X: -1, Y: -1}
 	m.TryPlayer = ""
 }
@@ -112,18 +112,22 @@ func (m *Round) configurePlayerSymbols() {
 
 // RecordWin records the round result and advances the round to game over.
 func (m *Round) RecordWin(winner string) {
-	if winner == "O" {
+	switch winner {
+	case "O":
 		m.Win = "O"
 		m.PointsO++
 		m.State = StateGameOver
-	} else if winner == "X" {
+
+	case "X":
 		m.Win = "X"
 		m.PointsX++
 		m.State = StateGameOver
-	} else if winner == "tie" {
+
+	case "tie":
 		m.Win = "No one\n"
 		m.State = StateGameOver
 	}
+
 }
 
 // ResetPoints resets both player score totals.
@@ -136,7 +140,7 @@ func (m *Round) ResetPoints() {
 func (m *Round) CurrentActor() string {
 	player := m.CurrentPlayer()
 
-	if m.Phase == PhaseGuess {
+	if m.CurrentPhase == PhaseGuess {
 		if player == "X" {
 			return "O"
 		}
@@ -164,7 +168,7 @@ func (m *Round) CurrentPlayer() string {
 // It returns false when the round is not active or the coordinates are outside
 // the board or already used.
 func (m *Round) Play(x, y int) (string, bool) {
-	if m.State != StateGame || x < 0 || x >= 3 || y < 0 || y >= 3 || m.Board[x][y] != "" {
+	if m.State != StateGameRunning || x < 0 || x >= 3 || y < 0 || y >= 3 || m.Board[x][y] != "" {
 		return "", false
 	}
 
@@ -182,7 +186,7 @@ func (m *Round) Play(x, y int) (string, bool) {
 // Try records the cell selected by the current player.
 func (m *Round) Try(x, y int) bool {
 
-	if m.State != StateGame || m.Phase != PhaseTry {
+	if m.State != StateGameRunning || m.CurrentPhase != PhaseTry {
 		return false
 	}
 
@@ -201,7 +205,7 @@ func (m *Round) Try(x, y int) bool {
 
 	m.TryPlayer = m.CurrentPlayer()
 
-	m.Phase = PhaseGuess
+	m.CurrentPhase = PhaseGuess
 
 	return true
 }
@@ -209,7 +213,7 @@ func (m *Round) Try(x, y int) bool {
 // Guess checks whether the opponent found the secret Try cell.
 func (m *Round) Guess(x, y int) bool {
 
-	if m.State != StateGame || m.Phase != PhaseGuess {
+	if m.State != StateGameRunning || m.CurrentPhase != PhaseGuess {
 		return false
 	}
 
@@ -232,7 +236,7 @@ func (m *Round) Guess(x, y int) bool {
 			return true
 		}
 
-		m.Phase = PhaseTry
+		m.CurrentPhase = PhaseTry
 		m.Playing = m.CurrentPlayer()
 
 		return true
@@ -245,8 +249,8 @@ func (m *Round) Guess(x, y int) bool {
 
 	m.RecordWin(CheckWin(m.Board))
 
-	if m.State == StateGame {
-		m.Phase = PhaseTry
+	if m.State == StateGameRunning {
+		m.CurrentPhase = PhaseTry
 		m.Playing = m.CurrentPlayer()
 	}
 

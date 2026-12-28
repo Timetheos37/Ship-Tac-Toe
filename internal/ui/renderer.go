@@ -41,10 +41,11 @@ func DrawKeyProgress(key ebiten.Key, screen *ebiten.Image, assets *Assets) {
 	var colorText color.RGBA
 	ascent := float64(assets.NormalText.Metrics().Ascent) / 64
 	colorChange := 255 - (255 / 60 * uint8(inpututil.KeyPressDuration(key)))
-	if key == ebiten.KeyEscape {
+	switch key {
+	case ebiten.KeyEscape:
 		msgText = "CLOSING..."
 		colorText = color.RGBA{R: 255, G: colorChange, B: colorChange, A: 255}
-	} else if key == ebiten.KeyR {
+	case ebiten.KeyR:
 		msgText = "RESETING..."
 		colorText = color.RGBA{R: colorChange, G: 255, B: 255, A: 255}
 	}
@@ -79,7 +80,7 @@ func RenderGame(screen *ebiten.Image, gameImage *ebiten.Image, assets *Assets, s
 
 	// Text metrics returned by golang.org/x/image/font are in 26.6 fixed-point
 	// units. Divide by 64 to convert these values to pixels.
-	msgFPS := fmt.Sprintf("TPS: %0.2f\nFPS: %0.2f", ebiten.CurrentTPS(), ebiten.CurrentFPS())
+	msgFPS := fmt.Sprintf("TPS: %0.2f\nFPS: %0.2f", ebiten.ActualTPS(), ebiten.ActualTPS())
 	lineSpacing := float64(assets.NormalText.Metrics().Height) / 64
 	ascent := float64(assets.NormalText.Metrics().Ascent) / 64
 

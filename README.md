@@ -36,6 +36,72 @@ git switch -c feature/ma-fonctionnalite
 Then use the repository's standard code review and merge request process
 before integrating your changes.
 
+## Pre-commit and Go linting
+
+The repository uses pre-commit to check formatting and run golangci-lint
+before a commit. The golangci-lint hook is externalized: pre-commit uses
+the [golangci-lint repository](https://github.com/golangci/golangci-lint)
+at the pinned `v2.16.0` revision and prepares a dedicated Go environment.
+This avoids depending on a golangci-lint binary installed on the
+developer's machine for this hook.
+
+Prerequisites:
+
+- Python with `pip`;
+- Go;
+- Git.
+
+Install pre-commit and activate the repository's hooks:
+
+```bash
+python -m pip install pre-commit
+pre-commit install
+```
+
+The first commit (or `pre-commit run --all-files`) downloads and prepares
+the pinned golangci-lint hook. Subsequent executions reuse its pre-commit
+environment.
+
+Run the hooks manually:
+
+```bash
+pre-commit validate-config
+pre-commit run --all-files
+```
+
+`.pre-commit-config.yaml` contains two hooks:
+
+- `gofmt`: checks all Go files passed by pre-commit and fails if a file is
+  not correctly formatted;
+- `golangci-lint`: runs `golangci-lint run ./...` using the external,
+  pinned golangci-lint v2 hook environment.
+
+The linter reads [.golangci.yml](.golangci.yml), whose `version: "2"`
+entry requires golangci-lint v2. To verify the configuration and run the
+linter without pre-commit:
+
+```bash
+golangci-lint config verify
+golangci-lint run ./...
+```
+
+The local `golangci-lint` binary is not required for the external
+pre-commit hook, but is useful for direct local diagnostics. It is possible
+that Go needs to download a toolchain or dependencies while the hook
+environment is prepared.
+
+To update the pinned hook intentionally:
+
+```bash
+pre-commit autoupdate
+pre-commit validate-config
+pre-commit run --all-files
+```
+
+After an update, check that the selected revision is still golangci-lint
+v2 and compatible with `.golangci.yml`. Pinning a specific release rather
+than a mutable branch keeps hook behavior reproducible.
+
 ## Test and Deploy
 
 Compile and test the Go packages with:

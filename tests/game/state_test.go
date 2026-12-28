@@ -27,7 +27,7 @@ func TestInitChoosesStartingPlayer(t *testing.T) {
 			if round.CurrentPlayer() != tt.wantPlayer {
 				t.Fatalf("CurrentPlayer() = %q, want %q", round.CurrentPlayer(), tt.wantPlayer)
 			}
-			if round.State != game.StateGame {
+			if round.State != game.StateGameRunning {
 				t.Fatalf("State = %v, want StateGame", round.State)
 			}
 		})

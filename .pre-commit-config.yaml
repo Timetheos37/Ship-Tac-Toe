@@ -3,13 +3,16 @@ repos:
     hooks:
       - id: gofmt
         name: Check Go formatting
-        entry: gofmt -l
+        entry: bash -c 'test -z "$(gofmt -l "$@")" || { gofmt -l "$@"; exit 1; }' --
         language: system
         types: [go]
 
+  - repo: https://github.com/golangci/golangci-lint
+    rev: v2.16.0
+    hooks:
       - id: golangci-lint
         name: Go static analysis
         entry: golangci-lint run ./...
-        language: system
+        language: golang
         pass_filenames: false
         always_run: true

@@ -5,10 +5,11 @@ import (
 	"GoTicTacToe/internal/game"
 	"GoTicTacToe/internal/ui"
 	"fmt"
-	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"log"
 	"os"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/inpututil"
 )
 
 // Client adapts the round state and assets to Ebitengine's Game interface.
@@ -43,7 +44,7 @@ func (g *Client) Update() error {
 	}
 
 	switch g.round.State {
-	case game.StateGame:
+	case game.StateGameRunning:
 		if g.round.BotEnabled && g.round.CurrentActor() == g.round.BotSymbol {
 			break
 		}
@@ -59,7 +60,7 @@ func (g *Client) Update() error {
 				x < 3 && y < 3 &&
 				g.round.Board[x][y] == "" {
 
-				switch g.round.Phase {
+				switch g.round.CurrentPhase {
 
 				case game.PhaseTry:
 					// First click: choose a secret cell.
@@ -74,14 +75,12 @@ func (g *Client) Update() error {
 				}
 			}
 		}
-		break
 
 	case game.StateGameOver:
 		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 			g.gameImage.Clear()
 			g.round.NextRound()
 		}
-		break
 	}
 	if inpututil.KeyPressDuration(ebiten.KeyR) == 60 {
 		g.gameImage.Clear()
@@ -93,10 +92,10 @@ func (g *Client) Update() error {
 	}
 
 	if g.round.BotEnabled &&
-		g.round.State == game.StateGame &&
+		g.round.State == game.StateGameRunning &&
 		g.round.CurrentActor() == g.round.BotSymbol {
 
-		switch g.round.Phase {
+		switch g.round.CurrentPhase {
 
 		case game.PhaseTry:
 
@@ -161,11 +160,11 @@ func (g *Client) Draw(screen *ebiten.Image) {
 	})
 	phase := "TRY"
 
-	if g.round.Phase == game.PhaseGuess {
+	if g.round.CurrentPhase == game.PhaseGuess {
 		phase = "GUESS"
 	}
 
-	fmt.Println("Phase actuelle :", phase)
+	fmt.Println("Current phase :", phase)
 }
 
 // uiState converts the game state to the renderer's independent state type.
@@ -173,7 +172,7 @@ func uiState(state game.State) ui.State {
 	switch state {
 	case game.StateMenu:
 		return ui.StateMenu
-	case game.StateGame:
+	case game.StateGameRunning:
 		return ui.StateGame
 	case game.StateGameOver:
 		return ui.StateGameOver
