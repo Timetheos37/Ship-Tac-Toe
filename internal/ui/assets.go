@@ -13,6 +13,11 @@ import (
 // BoardSize is the width and height of the game board.
 const BoardSize = 480
 
+var (
+	activeBoardColor   = color.RGBA{R: 148, G: 123, B: 86, A: 255}
+	inactiveBoardColor = color.RGBA{R: 77, G: 73, B: 80, A: 255}
+)
+
 // Font configuration used to create the normal and large text faces.
 const (
 	fontSize    = 15  // size in points of the normal text face
@@ -24,11 +29,13 @@ const (
 // BigText are the normal and large text faces; Board, Circle, and Cross are
 // the corresponding static images.
 type Assets struct {
-	NormalText font.Face     // normal text face
-	BigText    font.Face     // large text face
-	Board      *ebiten.Image // 3x3 board grid
-	Circle     *ebiten.Image // circle symbol
-	Cross      *ebiten.Image // cross symbol
+	NormalText    font.Face     // normal text face
+	BigText       font.Face     // large text face
+	Board         *ebiten.Image // default 3x3 board grid
+	ActiveBoard   *ebiten.Image // board grid shown when the local LAN player can act
+	InactiveBoard *ebiten.Image // board grid shown while the remote LAN player can act
+	Circle        *ebiten.Image // circle symbol
+	Cross         *ebiten.Image // cross symbol
 }
 
 // Grid describes a board grid. Size is the image width and height, LineWidth
@@ -71,13 +78,25 @@ func LoadAssets() (*Assets, error) {
 		LineWidth: 6,
 		Color:     color.RGBA{75, 75, 88, 255},
 	}).BuildGrid()
+	activeBoard := (&Grid{
+		Size:      BoardSize,
+		LineWidth: 6,
+		Color:     activeBoardColor,
+	}).BuildGrid()
+	inactiveBoard := (&Grid{
+		Size:      BoardSize,
+		LineWidth: 6,
+		Color:     inactiveBoardColor,
+	}).BuildGrid()
 
 	return &Assets{
-		NormalText: normalText,
-		BigText:    bigText,
-		Board:      board,
-		Circle:     BuildCircle(160, 6, color.RGBA{210, 211, 38, 255}),
-		Cross:      BuildCross(160, 6, color.RGBA{100, 92, 245, 255}),
+		NormalText:    normalText,
+		BigText:       bigText,
+		Board:         board,
+		ActiveBoard:   activeBoard,
+		InactiveBoard: inactiveBoard,
+		Circle:        BuildCircle(160, 6, color.RGBA{210, 211, 38, 255}),
+		Cross:         BuildCross(160, 6, color.RGBA{100, 92, 245, 255}),
 	}, nil
 }
 

@@ -6,7 +6,6 @@ import (
 	"GoTicTacToe/internal/network"
 	"GoTicTacToe/internal/protocol"
 	"GoTicTacToe/internal/ui"
-	"fmt"
 	"log"
 	"os"
 
@@ -39,23 +38,20 @@ func (g *Client) Update() error {
 		}
 
 		if inpututil.IsKeyJustPressed(ebiten.Key2) {
-			g.round.BotEnabled = false
-			g.round.LANEnabled = true
-			g.round.State = game.StateLANWaiting
-			g.lanRole = lanRole()
-			g.localSym = "X"
-			if g.lanRole == "host" {
-				g.localSym = "O"
-			}
-			conn, err := network.Dial(g.lanRole)
-			if err == nil {
-				g.lanConn = conn
-			} else {
-				log.Printf("LAN connection failed: %v", err)
-				g.lanStatus = err.Error()
-				g.round.State = game.StateLANError
-			}
+			g.startLAN()
 			return nil
+		}
+
+		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+			mx, my := ebiten.CursorPosition()
+			switch ui.MenuOptionAt(mx, my) {
+			case 1:
+				g.round.BotEnabled = true
+				g.round.LANEnabled = false
+				g.Init()
+			case 2:
+				g.startLAN()
+			}
 		}
 
 		return nil
@@ -80,6 +76,8 @@ func (g *Client) Update() error {
 		) {
 			mx, my := ebiten.CursorPosition()
 
+			mx -= ui.BoardOffsetX
+			my -= ui.BoardOffsetY
 			x := mx / 160
 			y := my / 160
 
@@ -170,6 +168,26 @@ func (g *Client) Update() error {
 	return nil
 }
 
+// startLAN configures the local LAN role and connects to the WebSocket server.
+func (g *Client) startLAN() {
+	g.round.BotEnabled = false
+	g.round.LANEnabled = true
+	g.round.State = game.StateLANWaiting
+	g.lanRole = lanRole()
+	g.localSym = "X"
+	if g.lanRole == "host" {
+		g.localSym = "O"
+	}
+	conn, err := network.Dial(g.lanRole)
+	if err == nil {
+		g.lanConn = conn
+		return
+	}
+	log.Printf("LAN connection failed: %v", err)
+	g.lanStatus = err.Error()
+	g.round.State = game.StateLANError
+}
+
 // pollLANMessages applies queued LAN start and game messages to the round.
 func (g *Client) pollLANMessages() {
 	if g.lanConn == nil || !g.round.LANEnabled {
@@ -255,20 +273,27 @@ func (g *Client) refreshBoard() {
 // Draw renders the current game state for one Ebitengine frame.
 func (g *Client) Draw(screen *ebiten.Image) {
 	ui.RenderGame(screen, g.gameImage, g.assets, ui.RenderState{
-		State:   uiState(g.round.State),
-		Playing: g.round.CurrentActor(),
-		PointsO: g.round.PointsO,
-		PointsX: g.round.PointsX,
-		Win:     g.round.Win,
-		Status:  g.lanStatus,
+		State:      uiState(g.round.State),
+		Playing:    g.round.CurrentActor(),
+		PointsO:    g.round.PointsO,
+		PointsX:    g.round.PointsX,
+		Win:        g.round.Win,
+		Status:     g.lanStatus,
+		LANEnabled: g.round.LANEnabled,
+		LocalTurn:  g.round.LANEnabled && g.round.CurrentActor() == g.localSym,
+		Action:     g.currentActionText(),
 	})
-	phase := "TRY"
+}
 
-	if g.round.CurrentPhase == game.PhaseGuess {
-		phase = "GUESS"
+// currentActionText returns the name of the action currently in progress.
+func (g *Client) currentActionText() string {
+	if g.round.GuessedCorrectly && g.round.CurrentPhase == game.PhaseTry {
+		return "You guessed correctly! Play (again) : Try"
 	}
-
-	fmt.Println("Current phase :", phase)
+	if g.round.CurrentPhase == game.PhaseGuess {
+		return "Guess"
+	}
+	return "Try"
 }
 
 // uiState converts the game state to the renderer's independent state type.

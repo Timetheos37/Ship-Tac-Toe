@@ -28,21 +28,22 @@ const (
 
 // Round contains the state and rules of a Tic-Tac-Toe round.
 type Round struct {
-	Playing        string       // Playing is the symbol shown as the active player.
-	State          State        // State is the current phase of the round.
-	Board          [3][3]string // Board contains the symbols placed in each cell.
-	MoveCount      int          // MoveCount is the number of moves already played.
-	PointsO        int          // PointsO is O's score.
-	PointsX        int          // PointsX is X's score.
-	Win            string       // Win identifies the round winner or tie.
-	StartingPlayer string       // StartingPlayer is the symbol that starts the current round.
-	BotEnabled     bool         // BotEnabled indicates whether the bot is active.
-	LANEnabled     bool         // LANEnabled indicates whether LAN multiplayer is selected.
-	BotSymbol      string       // BotSymbol is the symbol used by the bot.
-	PlayerSymbol   string       // PlayerSymbol is the symbol used by the human player.
-	CurrentPhase   Phase
-	TryCell        Cell
-	TryPlayer      string
+	Playing          string       // Playing is the symbol shown as the active player.
+	State            State        // State is the current phase of the round.
+	Board            [3][3]string // Board contains the symbols placed in each cell.
+	MoveCount        int          // MoveCount is the number of moves already played.
+	PointsO          int          // PointsO is O's score.
+	PointsX          int          // PointsX is X's score.
+	Win              string       // Win identifies the round winner or tie.
+	StartingPlayer   string       // StartingPlayer is the symbol that starts the current round.
+	BotEnabled       bool         // BotEnabled indicates whether the bot is active.
+	LANEnabled       bool         // LANEnabled indicates whether LAN multiplayer is selected.
+	BotSymbol        string       // BotSymbol is the symbol used by the bot.
+	PlayerSymbol     string       // PlayerSymbol is the symbol used by the human player.
+	CurrentPhase     Phase
+	TryCell          Cell
+	TryPlayer        string
+	GuessedCorrectly bool
 }
 
 type Cell struct {
@@ -87,6 +88,7 @@ func (m *Round) Load() {
 	m.CurrentPhase = PhaseTry
 	m.TryCell = Cell{X: -1, Y: -1}
 	m.TryPlayer = ""
+	m.GuessedCorrectly = false
 }
 
 // NextRound alternates the starting player, then loads the next round.
@@ -203,6 +205,7 @@ func (m *Round) Try(x, y int) bool {
 		return false
 	}
 
+	m.GuessedCorrectly = false
 	m.TryCell = Cell{
 		X: x,
 		Y: y,
@@ -243,6 +246,7 @@ func (m *Round) Guess(x, y int) bool {
 
 		m.CurrentPhase = PhaseTry
 		m.Playing = m.CurrentPlayer()
+		m.GuessedCorrectly = true
 
 		return true
 	}

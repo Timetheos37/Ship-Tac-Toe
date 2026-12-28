@@ -7,10 +7,40 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
+	"golang.org/x/image/font"
 )
 
 // WindowHeight is the height of the client window.
 const WindowHeight = 600
+
+const (
+	menuOptionX      = 100
+	menuOptionWidth  = 280
+	menuOptionHeight = 55
+	menuComputerY    = 125
+	menuLANY         = 195
+)
+
+// MenuOptionAt returns 1 for the computer option, 2 for the LAN option,
+// and 0 when x and y are outside both menu buttons.
+func MenuOptionAt(x, y int) int {
+	if x >= menuOptionX && x < menuOptionX+menuOptionWidth {
+		if y >= menuComputerY && y < menuComputerY+menuOptionHeight {
+			return 1
+		}
+		if y >= menuLANY && y < menuLANY+menuOptionHeight {
+			return 2
+		}
+	}
+	return 0
+}
+
+// BoardOffsetX and BoardOffsetY reserve coordinate margins around the board.
+const (
+	BoardOffsetX = 30
+	BoardOffsetY = 30
+)
 
 // State identifies the phases that the renderer can display.
 type State int
@@ -27,12 +57,15 @@ const (
 
 // RenderState contains the game information needed to draw one frame.
 type RenderState struct {
-	State   State  // State is the current phase of the game.
-	Playing string // Playing is the symbol of the player whose turn is active.
-	PointsO int    // PointsO is O's score.
-	PointsX int    // PointsX is X's score.
-	Win     string // Win is the winner name or an empty string.
-	Status  string // Status contains an optional LAN status or error message.
+	State      State  // State is the current phase of the game.
+	Playing    string // Playing is the symbol of the player whose turn is active.
+	PointsO    int    // PointsO is O's score.
+	PointsX    int    // PointsX is X's score.
+	Win        string // Win is the winner name or an empty string.
+	Status     string // Status contains an optional LAN status or error message.
+	LANEnabled bool   // LANEnabled indicates whether LAN turn colors apply.
+	LocalTurn  bool   // LocalTurn indicates that the local LAN player can act.
+	Action     string // Action is the current Try or Guess action.
 }
 
 // DrawKeyProgress draws the progress message for a held key.
@@ -63,12 +96,25 @@ func DrawKeyProgress(key ebiten.Key, screen *ebiten.Image, assets *Assets) {
 // RenderGame draws the menu or the active game on screen.
 func RenderGame(screen *ebiten.Image, gameImage *ebiten.Image, assets *Assets, state RenderState) {
 	if state.State == StateMenu {
+		mx, my := ebiten.CursorPosition()
+		hovered := MenuOptionAt(mx, my)
+		computerColor := color.RGBA{R: 55, G: 55, B: 55, A: 255}
+		lanColor := color.RGBA{R: 55, G: 55, B: 55, A: 255}
+		if hovered == 1 {
+			computerColor = color.RGBA{R: 148, G: 123, B: 86, A: 255}
+		}
+		if hovered == 2 {
+			lanColor = color.RGBA{R: 148, G: 123, B: 86, A: 255}
+		}
+		vector.FillRect(screen, menuOptionX, menuComputerY, menuOptionWidth, menuOptionHeight, computerColor, false)
+		vector.FillRect(screen, menuOptionX, menuLANY, menuOptionWidth, menuOptionHeight, lanColor, false)
+
 		op1 := &text.DrawOptions{}
-		op1.GeoM.Translate(100, 150)
+		op1.GeoM.Translate(115, 143)
 		text.Draw(screen, "1 - Play vs Computer", text.NewGoXFace(assets.NormalText), op1)
 
 		op2 := &text.DrawOptions{}
-		op2.GeoM.Translate(100, 220)
+		op2.GeoM.Translate(115, 213)
 		text.Draw(screen, "2 - Play vs LAN Player", text.NewGoXFace(assets.NormalText), op2)
 		return
 	}
@@ -101,8 +147,65 @@ func RenderGame(screen *ebiten.Image, gameImage *ebiten.Image, assets *Assets, s
 
 	// Draw the static board first, then overlay the image that contains the
 	// symbols already placed during the current round.
-	screen.DrawImage(assets.Board, nil)
-	screen.DrawImage(gameImage, nil)
+	board := assets.Board
+	if state.LANEnabled && state.State == StateGame {
+		if state.LocalTurn {
+			board = assets.ActiveBoard
+		} else {
+			board = assets.InactiveBoard
+		}
+	}
+	boardOp := &ebiten.DrawImageOptions{}
+	boardOp.GeoM.Translate(BoardOffsetX, BoardOffsetY)
+	screen.DrawImage(board, boardOp)
+
+	gameOp := &ebiten.DrawImageOptions{}
+	gameOp.GeoM.Translate(BoardOffsetX, BoardOffsetY)
+	screen.DrawImage(gameImage, gameOp)
+
+	if state.State == StateGame || state.State == StateGameOver {
+		face := text.NewGoXFace(assets.NormalText)
+		columnCenters := []float64{
+			BoardOffsetX + BoardSize/6,
+			BoardOffsetX + BoardSize/2,
+			BoardOffsetX + BoardSize*5/6,
+		}
+		for i, coordinate := range []string{"1", "2", "3"} {
+			op := &text.DrawOptions{
+				LayoutOptions: text.LayoutOptions{PrimaryAlign: text.AlignCenter},
+			}
+			op.GeoM.Translate(columnCenters[i], 18)
+			op.ColorScale.ScaleWithColor(color.White)
+			text.Draw(screen, coordinate, face, op)
+		}
+
+		rowCenters := []float64{
+			BoardOffsetY + BoardSize/6,
+			BoardOffsetY + BoardSize/2,
+			BoardOffsetY + BoardSize*5/6,
+		}
+		for i, coordinate := range []string{"A", "B", "C"} {
+			op := &text.DrawOptions{
+				LayoutOptions: text.LayoutOptions{PrimaryAlign: text.AlignCenter},
+			}
+			op.GeoM.Translate(12, rowCenters[i])
+			op.ColorScale.ScaleWithColor(color.White)
+			text.Draw(screen, coordinate, face, op)
+		}
+	}
+
+	if state.State == StateGame && state.Action != "" {
+		action := state.Action
+		if state.LANEnabled && !state.LocalTurn {
+			action = "Opponent's turn"
+		}
+		actionOp := &text.DrawOptions{
+			LayoutOptions: text.LayoutOptions{PrimaryAlign: text.AlignCenter},
+		}
+		actionOp.GeoM.Translate(float64(BoardOffsetX)+float64(BoardSize)/2, float64(BoardOffsetY+BoardSize)+20)
+		actionOp.ColorScale.ScaleWithColor(color.White)
+		text.Draw(screen, action, text.NewGoXFace(assets.NormalText), actionOp)
+	}
 
 	// The currently played symbol follows the cursor, so its text position
 	// is derived from the cursor coordinates on every frame.
@@ -128,11 +231,30 @@ func RenderGame(screen *ebiten.Image, gameImage *ebiten.Image, assets *Assets, s
 	DrawKeyProgress(ebiten.KeyR, screen, assets)
 
 	// Center the score text horizontally in the area reserved below the board.
-	msgOX := fmt.Sprintf("O: %v | X: %v", state.PointsO, state.PointsX)
-	opOX := &text.DrawOptions{}
-	opOX.GeoM.Translate(BoardSize/2, float64(WindowHeight-5)-ascent)
-	opOX.ColorScale.ScaleWithColor(color.White)
-	text.Draw(screen, msgOX, text.NewGoXFace(assets.NormalText), opOX)
+	scoreSegments := []struct {
+		text  string
+		color color.Color
+	}{
+		{text: "Rounds won: ", color: color.White},
+		{text: "O", color: color.RGBA{R: 210, G: 211, B: 38, A: 255}},
+		{text: fmt.Sprintf(": %v | ", state.PointsO), color: color.White},
+		{text: "X", color: color.RGBA{R: 100, G: 92, B: 245, A: 255}},
+		{text: fmt.Sprintf(": %v", state.PointsX), color: color.White},
+	}
+	scoreWidth := 0.0
+	for _, segment := range scoreSegments {
+		scoreWidth += float64(font.MeasureString(assets.NormalText, segment.text)) / 64
+	}
+	scoreX := float64(BoardSize)/2 - scoreWidth/2
+	scoreY := float64(WindowHeight-5) - ascent
+	scoreFace := text.NewGoXFace(assets.NormalText)
+	for _, segment := range scoreSegments {
+		opOX := &text.DrawOptions{}
+		opOX.GeoM.Translate(scoreX, scoreY)
+		opOX.ColorScale.ScaleWithColor(segment.color)
+		text.Draw(screen, segment.text, scoreFace, opOX)
+		scoreX += float64(font.MeasureString(assets.NormalText, segment.text)) / 64
+	}
 
 	if state.Win != "" {
 		// The large text face is used only for the end-of-round message.
