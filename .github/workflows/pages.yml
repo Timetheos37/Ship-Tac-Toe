@@ -1,9 +1,9 @@
 name: Deploy release to GitHub Pages
 
 on:
-  push:
-    tags:
-      - "*"
+  release:
+    types:
+      - published
   workflow_dispatch:
 
 permissions:
@@ -23,6 +23,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || github.sha }}
 
       - uses: actions/setup-go@v5
         with:

@@ -130,6 +130,13 @@ go run ./cmd/server -dir web -listen :8080
 
 Open `http://localhost:8080` in a browser.
 
+The WebAssembly application is deployed to GitHub Pages when a GitHub
+Release is published, or can be deployed manually from the Actions tab.
+Publishing only a Git tag does not run this deployment. Create the tag,
+then publish the corresponding GitHub Release (draft releases do not
+trigger deployment). The workflow builds the WebAssembly client from the
+release tag and uploads it to GitHub Pages.
+
 ***
 
 # Editing this README
