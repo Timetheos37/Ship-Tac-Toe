@@ -18,6 +18,7 @@ type State int
 // Renderer state values correspond to the client-facing game phases.
 const (
 	StateMenu State = iota
+	StateLANWaiting
 	StateGame
 	StateGameOver
 )
@@ -61,11 +62,22 @@ func RenderGame(screen *ebiten.Image, gameImage *ebiten.Image, assets *Assets, s
 	if state.State == StateMenu {
 		op1 := &text.DrawOptions{}
 		op1.GeoM.Translate(100, 150)
-		text.Draw(screen, "1 - Joueur vs Joueur", text.NewGoXFace(assets.NormalText), op1)
+		text.Draw(screen, "1 - Play vs Computer", text.NewGoXFace(assets.NormalText), op1)
 
 		op2 := &text.DrawOptions{}
 		op2.GeoM.Translate(100, 220)
-		text.Draw(screen, "2 - Joueur vs IA", text.NewGoXFace(assets.NormalText), op2)
+		text.Draw(screen, "2 - Play vs LAN Player", text.NewGoXFace(assets.NormalText), op2)
+		return
+	}
+
+	if state.State == StateLANWaiting {
+		op := &text.DrawOptions{}
+		op.GeoM.Translate(100, 150)
+		text.Draw(screen, "LAN multiplayer selected", text.NewGoXFace(assets.NormalText), op)
+
+		opWaiting := &text.DrawOptions{}
+		opWaiting.GeoM.Translate(100, 220)
+		text.Draw(screen, "Waiting for LAN implementation", text.NewGoXFace(assets.NormalText), opWaiting)
 		return
 	}
 

@@ -3,6 +3,8 @@ package main
 import (
 	"GoTicTacToe/internal/bot"
 	"GoTicTacToe/internal/game"
+	"GoTicTacToe/internal/network"
+	"GoTicTacToe/internal/protocol"
 	"GoTicTacToe/internal/ui"
 	"fmt"
 	"log"
@@ -18,6 +20,9 @@ type Client struct {
 	bot       *bot.Bot
 	assets    *ui.Assets
 	gameImage *ebiten.Image
+	lanConn   *network.Conn
+	lanRole   string
+	localSym  string
 }
 
 // Update advances the game state for one Ebitengine update.
@@ -25,27 +30,46 @@ func (g *Client) Update() error {
 	if g.round.State == game.StateMenu {
 
 		if inpututil.IsKeyJustPressed(ebiten.Key1) {
-
-			g.round.BotEnabled = false
+			g.round.BotEnabled = true
+			g.round.LANEnabled = false
 			g.Init()
 
 			return nil
 		}
 
 		if inpututil.IsKeyJustPressed(ebiten.Key2) {
-
-			g.round.BotEnabled = true
-			g.Init()
-
+			g.round.BotEnabled = false
+			g.round.LANEnabled = true
+			g.round.State = game.StateLANWaiting
+			g.lanRole = lanRole()
+			g.localSym = "X"
+			if g.lanRole == "host" {
+				g.localSym = "O"
+			}
+			conn, err := network.Dial(g.lanRole)
+			if err == nil {
+				g.lanConn = conn
+			} else {
+				log.Printf("LAN connection failed: %v", err)
+			}
 			return nil
 		}
 
 		return nil
 	}
 
+	if g.round.State == game.StateLANWaiting {
+		g.pollLANMessages()
+		return nil
+	}
+
 	switch g.round.State {
 	case game.StateGameRunning:
+		g.pollLANMessages()
 		if g.round.BotEnabled && g.round.CurrentActor() == g.round.BotSymbol {
+			break
+		}
+		if g.round.LANEnabled && g.round.CurrentActor() != g.localSym {
 			break
 		}
 		if inpututil.IsMouseButtonJustPressed(
@@ -64,11 +88,26 @@ func (g *Client) Update() error {
 
 				case game.PhaseTry:
 					// First click: choose a secret cell.
-					g.round.Try(x, y)
+					if g.round.Try(x, y) && g.round.LANEnabled {
+						message, err := protocol.EncodeTry(x+1, y+1)
+						if err == nil {
+							_ = g.lanConn.Send(message)
+						}
+					}
 
 				case game.PhaseGuess:
 					// Second click: guess the secret cell.
-					g.round.Guess(x, y)
+					success := g.round.Guess(x, y)
+					if g.round.LANEnabled {
+						result := byte(0)
+						if success {
+							result = 1
+						}
+						message, err := protocol.EncodeGuessResult(x+1, y+1, result)
+						if err == nil {
+							_ = g.lanConn.Send(message)
+						}
+					}
 
 					// Update the visible board.
 					g.refreshBoard()
@@ -128,6 +167,62 @@ func (g *Client) Update() error {
 	return nil
 }
 
+// pollLANMessages applies queued LAN start and game messages to the round.
+func (g *Client) pollLANMessages() {
+	if g.lanConn == nil || !g.round.LANEnabled {
+		return
+	}
+	select {
+	case payload, ok := <-g.lanConn.Messages():
+		if !ok {
+			g.round.State = game.StateLANWaiting
+			return
+		}
+		if len(payload) != 1 {
+			return
+		}
+		message := payload[0]
+		if message == network.StartMessage {
+			g.round.StartingPlayer = "O"
+			g.round.Load()
+			g.gameImage.Clear()
+			return
+		}
+		g.applyLANMessage(message)
+	default:
+	}
+}
+
+// applyLANMessage validates and applies one received protocol message when
+// it is the remote player's action.
+func (g *Client) applyLANMessage(message byte) {
+	decoded, err := protocol.DecodeMessage([]byte{message})
+	if err != nil {
+		return
+	}
+	x := int((decoded&0xc0)>>6) - 1
+	y := int((decoded&0x30)>>4) - 1
+
+	remoteActor := "X"
+	if g.localSym == "X" {
+		remoteActor = "O"
+	}
+	if g.round.CurrentActor() != remoteActor {
+		return
+	}
+
+	if decoded&(1<<3) == 0 {
+		if g.round.CurrentPhase == game.PhaseTry {
+			g.round.Try(x, y)
+		}
+		return
+	}
+	if g.round.CurrentPhase == game.PhaseGuess {
+		g.round.Guess(x, y)
+		g.refreshBoard()
+	}
+}
+
 // refreshBoard redraws the symbols actually placed on the board.
 func (g *Client) refreshBoard() {
 	g.gameImage.Clear()
@@ -172,6 +267,8 @@ func uiState(state game.State) ui.State {
 	switch state {
 	case game.StateMenu:
 		return ui.StateMenu
+	case game.StateLANWaiting:
+		return ui.StateLANWaiting
 	case game.StateGameRunning:
 		return ui.StateGame
 	case game.StateGameOver:
