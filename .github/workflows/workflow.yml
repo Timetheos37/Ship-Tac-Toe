@@ -4,16 +4,12 @@ on:
   push:
     branches:
       - '**'          # toutes les branches, mais pas les tags
-  release:
-    types:
-      - published
 
 permissions:
   contents: read
 
 jobs:
   test:
-    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,45 +18,3 @@ jobs:
           go-version-file: go.mod
           cache: true
       - run: go test ./tests/...
-
-  build:
-    if: github.event_name == 'release'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.release.tag_name }}
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache: true
-      - uses: actions/configure-pages@v5
-      - name: Build WebAssembly site
-        run: |
-          mkdir -p public
-          cp web/index.html public/
-          cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" public/
-          GOOS=js GOARCH=wasm go build -o public/main.wasm ./cmd/client
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: public
-
-  deploy:
-    if: github.event_name == 'release'
-    needs: build
-    runs-on: ubuntu-latest
-    concurrency:
-      group: pages
-      cancel-in-progress: true
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4

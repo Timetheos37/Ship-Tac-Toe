@@ -130,11 +130,18 @@ go run ./cmd/server -dir web -listen :8080
 
 Open `http://localhost:8080` in a browser.
 
-The WebAssembly application is built and deployed to GitHub Pages only
-when a GitHub Release is published. Publishing only a Git tag does not
-run this workflow. Create the tag, then publish the corresponding GitHub
-Release (draft releases do not trigger deployment). Pushes to branches
-run the tests workflow but do not build or deploy the WebAssembly site.
+Pushing a Git tag automatically creates or publishes the corresponding
+GitHub Release, builds the WebAssembly application from that tag and
+deploys it to GitHub Pages. Pushes to branches run tests but do not build
+or deploy the WebAssembly site. For example:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+If a Release with the same tag already exists, the workflow publishes it
+if necessary instead of creating a duplicate.
 
 ***
 
