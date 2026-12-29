@@ -4,9 +4,9 @@ package main
 
 import "syscall/js"
 
-// lanRole returns guest when the browser URL contains role=guest.
+// onlineRole returns guest when the browser URL contains role=guest.
 // Otherwise it returns host.
-func lanRole() string {
+func onlineRole() string {
 	params := js.Global().Get("URLSearchParams").New(js.Global().Get("location").Get("search"))
 	role := params.Call("get", "role").String()
 	if role == "guest" {
@@ -15,8 +15,8 @@ func lanRole() string {
 	return "host"
 }
 
-// hasExplicitLANRole reports whether the browser URL explicitly selects a LAN role.
-func hasExplicitLANRole() bool {
+// hasExplicitOnlineRole reports whether the browser URL explicitly selects a Online role.
+func hasExplicitOnlineRole() bool {
 	params := js.Global().Get("URLSearchParams").New(js.Global().Get("location").Get("search"))
 	role := params.Call("get", "role")
 	return role.Type() == js.TypeString && (role.String() == "host" || role.String() == "guest")

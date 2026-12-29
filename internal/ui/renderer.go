@@ -22,17 +22,17 @@ const (
 	menuOptionWidth  = 280
 	menuOptionHeight = 55
 	menuComputerY    = 125
-	menuLANY         = 195
+	menuOnlineY      = 195
 )
 
-// MenuOptionAt returns 1 for the computer option, 2 for the LAN option,
+// MenuOptionAt returns 1 for the computer option, 2 for the Online option,
 // and 0 when x and y are outside both menu buttons.
 func MenuOptionAt(x, y int) int {
 	if x >= menuOptionX && x < menuOptionX+menuOptionWidth {
 		if y >= menuComputerY && y < menuComputerY+menuOptionHeight {
 			return 1
 		}
-		if y >= menuLANY && y < menuLANY+menuOptionHeight {
+		if y >= menuOnlineY && y < menuOnlineY+menuOptionHeight {
 			return 2
 		}
 	}
@@ -51,30 +51,30 @@ type State int
 // Renderer state values correspond to the client-facing game phases.
 const (
 	StateMenu State = iota
-	StateLANWaiting
-	StateLANError
-	StateLANDisconnected
+	StateOnlineWaiting
+	StateOnlineError
+	StateOnlineDisconnected
 	StateGame
 	StateGameOver
 )
 
 // RenderState contains the game information needed to draw one frame.
 type RenderState struct {
-	State      State  // State is the current phase of the game.
-	Playing    string // Playing is the symbol of the player whose turn is active.
-	PointsO    int    // PointsO is O's score.
-	PointsX    int    // PointsX is X's score.
-	Win        string // Win is the winner name or an empty string.
-	Status     string // Status contains an optional LAN status or error message.
-	GuestURL   string // GuestURL is the shareable browser URL for the guest.
-	LANEnabled bool   // LANEnabled indicates whether LAN turn colors apply.
-	BotEnabled bool   // BotEnabled indicates whether bot turn colors apply.
-	LocalTurn  bool   // LocalTurn indicates that the local human player can act.
-	Action     string // Action is the current Try or Guess action.
+	State         State  // State is the current phase of the game.
+	Playing       string // Playing is the symbol of the player whose turn is active.
+	PointsO       int    // PointsO is O's score.
+	PointsX       int    // PointsX is X's score.
+	Win           string // Win is the winner name or an empty string.
+	Status        string // Status contains an optional Online status or error message.
+	GuestURL      string // GuestURL is the shareable browser URL for the guest.
+	OnlineEnabled bool   // OnlineEnabled indicates whether Online turn colors apply.
+	BotEnabled    bool   // BotEnabled indicates whether bot turn colors apply.
+	LocalTurn     bool   // LocalTurn indicates that the local human player can act.
+	Action        string // Action is the current Try or Guess action.
 }
 
-// LANCopyButtonAt returns whether x and y are inside the guest-link copy button.
-func LANCopyButtonAt(x, y int) bool {
+// OnlineCopyButtonAt returns whether x and y are inside the guest-link copy button.
+func OnlineCopyButtonAt(x, y int) bool {
 	return x >= 100 && x < 380 && y >= 350 && y < 395
 }
 
@@ -150,15 +150,15 @@ func RenderGame(screen *ebiten.Image, gameImage *ebiten.Image, assets *Assets, s
 		mx, my := ebiten.CursorPosition()
 		hovered := MenuOptionAt(mx, my)
 		computerColor := color.RGBA{R: 55, G: 55, B: 55, A: 255}
-		lanColor := color.RGBA{R: 55, G: 55, B: 55, A: 255}
+		onlineColor := color.RGBA{R: 55, G: 55, B: 55, A: 255}
 		if hovered == 1 {
 			computerColor = color.RGBA{R: 148, G: 123, B: 86, A: 255}
 		}
 		if hovered == 2 {
-			lanColor = color.RGBA{R: 148, G: 123, B: 86, A: 255}
+			onlineColor = color.RGBA{R: 148, G: 123, B: 86, A: 255}
 		}
 		vector.FillRect(screen, menuOptionX, menuComputerY, menuOptionWidth, menuOptionHeight, computerColor, false)
-		vector.FillRect(screen, menuOptionX, menuLANY, menuOptionWidth, menuOptionHeight, lanColor, false)
+		vector.FillRect(screen, menuOptionX, menuOnlineY, menuOptionWidth, menuOptionHeight, onlineColor, false)
 
 		op1 := &text.DrawOptions{}
 		op1.GeoM.Translate(115, 143)
@@ -166,11 +166,11 @@ func RenderGame(screen *ebiten.Image, gameImage *ebiten.Image, assets *Assets, s
 
 		op2 := &text.DrawOptions{}
 		op2.GeoM.Translate(115, 213)
-		text.Draw(screen, "2 - Play vs LAN Player", text.NewGoXFace(assets.NormalText), op2)
+		text.Draw(screen, "2 - Play vs Online Player", text.NewGoXFace(assets.NormalText), op2)
 		return
 	}
 
-	if state.State == StateLANWaiting {
+	if state.State == StateOnlineWaiting {
 		op := &text.DrawOptions{}
 		op.GeoM.Translate(100, 150)
 		text.Draw(screen, "Session open!", text.NewGoXFace(assets.NormalText), op)
@@ -201,7 +201,7 @@ func RenderGame(screen *ebiten.Image, gameImage *ebiten.Image, assets *Assets, s
 		}
 		copyColor := color.RGBA{R: 77, G: 73, B: 80, A: 255}
 		mx, my := ebiten.CursorPosition()
-		if LANCopyButtonAt(mx, my) {
+		if OnlineCopyButtonAt(mx, my) {
 			copyColor = color.RGBA{R: 148, G: 123, B: 86, A: 255}
 		}
 		vector.FillRect(screen, 100, 350, 280, 45, copyColor, false)
@@ -214,11 +214,11 @@ func RenderGame(screen *ebiten.Image, gameImage *ebiten.Image, assets *Assets, s
 		return
 	}
 
-	if state.State == StateLANError || state.State == StateLANDisconnected {
+	if state.State == StateOnlineError || state.State == StateOnlineDisconnected {
 		op := &text.DrawOptions{}
 		op.GeoM.Translate(100, 150)
-		title := "LAN connection error"
-		if state.State == StateLANDisconnected {
+		title := "Online connection error"
+		if state.State == StateOnlineDisconnected {
 			title = "Opponent disconnected"
 		}
 		text.Draw(screen, title, text.NewGoXFace(assets.NormalText), op)
@@ -232,7 +232,7 @@ func RenderGame(screen *ebiten.Image, gameImage *ebiten.Image, assets *Assets, s
 	// Draw the static board first, then overlay the image that contains the
 	// symbols already placed during the current round.
 	board := assets.Board
-	if (state.LANEnabled || state.BotEnabled) && state.State == StateGame {
+	if (state.OnlineEnabled || state.BotEnabled) && state.State == StateGame {
 		if state.LocalTurn {
 			board = assets.ActiveBoard
 		} else {
@@ -280,7 +280,7 @@ func RenderGame(screen *ebiten.Image, gameImage *ebiten.Image, assets *Assets, s
 
 	if state.State == StateGame && state.Action != "" {
 		action := state.Action
-		if state.LANEnabled && !state.LocalTurn {
+		if state.OnlineEnabled && !state.LocalTurn {
 			action = "Opponent's turn"
 		}
 		actionOp := &text.DrawOptions{

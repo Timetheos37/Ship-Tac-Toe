@@ -18,25 +18,25 @@ var upgrader = websocket.Upgrader{
 	CheckOrigin: func(*http.Request) bool { return true },
 }
 
-// StartMessage signals that both LAN roles are connected.
+// StartMessage signals that both Online roles are connected.
 const StartMessage = byte(0xff)
 
-// lanSession stores the two roles in the active LAN session.
-type lanSession struct {
+// onlineSession stores the two roles in the active Online session.
+type onlineSession struct {
 	mu    sync.Mutex
 	roles map[string]*websocket.Conn
 }
 
-var session lanSession
+var session onlineSession
 
-// init prepares the role map used by the LAN WebSocket session.
+// init prepares the role map used by the Online WebSocket session.
 func init() {
 	session.roles = make(map[string]*websocket.Conn)
 }
 
 // websocketHandler upgrades host and guest connections, starts the session
 // once both roles are present, and relays binary messages between them.
-func (s *lanSession) websocketHandler(w http.ResponseWriter, r *http.Request) {
+func (s *onlineSession) websocketHandler(w http.ResponseWriter, r *http.Request) {
 	role := r.URL.Query().Get("role")
 	if role != "host" && role != "guest" {
 		http.Error(w, "role must be host or guest", http.StatusBadRequest)

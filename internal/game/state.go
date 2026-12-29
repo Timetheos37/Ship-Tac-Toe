@@ -10,12 +10,12 @@ type State int
 
 // State values identify the menu, active game, and game-over phases.
 const (
-	StateMenu            State = iota // StateMenu shows the game-mode selection.
-	StateLANWaiting                   // StateLANWaiting waits for a LAN opponent.
-	StateLANError                     // StateLANError indicates an LAN connection failure.
-	StateLANDisconnected              // StateLANDisconnected indicates that the opponent disconnected.
-	StateGameRunning                  // StateGame indicates that a round is in progress.
-	StateGameOver                     // StateGameOver indicates that a round has ended.
+	StateMenu               State = iota // StateMenu shows the game-mode selection.
+	StateOnlineWaiting                   // StateOnlineWaiting waits for an Online opponent.
+	StateOnlineError                     // StateOnlineError indicates an Online connection failure.
+	StateOnlineDisconnected              // StateOnlineDisconnected indicates that the opponent disconnected.
+	StateGameRunning                     // StateGame indicates that a round is in progress.
+	StateGameOver                        // StateGameOver indicates that a round has ended.
 )
 
 // Phase identifies the current Try & Guess step.
@@ -37,7 +37,7 @@ type Round struct {
 	Win              string       // Win identifies the round winner or tie.
 	StartingPlayer   string       // StartingPlayer is the symbol that starts the current round.
 	BotEnabled       bool         // BotEnabled indicates whether the bot is active.
-	LANEnabled       bool         // LANEnabled indicates whether LAN multiplayer is selected.
+	OnlineEnabled    bool         // OnlineEnabled indicates whether Online multiplayer is selected.
 	BotSymbol        string       // BotSymbol is the symbol used by the bot.
 	PlayerSymbol     string       // PlayerSymbol is the symbol used by the human player.
 	CurrentPhase     Phase
@@ -66,7 +66,7 @@ func RandomStartingIndex() int {
 // configures the bot symbols when botEnabled is true.
 func (m *Round) Init(startingIndex int, botEnabled bool) {
 	m.BotEnabled = botEnabled
-	m.LANEnabled = false
+	m.OnlineEnabled = false
 	if startingIndex == 0 {
 		m.StartingPlayer = "O"
 	} else {

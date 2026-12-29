@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	// StartMessage signals that both LAN roles are connected and the session can start.
+	// StartMessage signals that both Online roles are connected and the session can start.
 	StartMessage = byte(0xff)
 )
 
@@ -24,17 +24,17 @@ type Conn struct {
 	close    sync.Once
 }
 
-// Dial connects to the LAN server as role and returns a single-byte WebSocket
-// connection. LAN_HOST overrides the default 127.0.0.1:8080 server address.
+// Dial connects to the Online server as role and returns a single-byte WebSocket
+// connection. ONLINE_HOST overrides the default 127.0.0.1:8080 server address.
 func Dial(role string) (*Conn, error) {
-	host := os.Getenv("LAN_HOST")
+	host := os.Getenv("ONLINE_HOST")
 	if host == "" {
 		host = "127.0.0.1:8080"
 	}
 	u := url.URL{Scheme: "ws", Host: host, Path: "/ws", RawQuery: "role=" + url.QueryEscape(role)}
 	socket, _, err := websocket.DefaultDialer.Dial(u.String(), nil)
 	if err != nil {
-		return nil, fmt.Errorf("dial LAN server: %w", err)
+		return nil, fmt.Errorf("dial Online server: %w", err)
 	}
 
 	conn := &Conn{socket: socket, messages: make(chan []byte, 16), errors: make(chan error, 1)}

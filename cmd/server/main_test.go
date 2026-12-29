@@ -10,10 +10,10 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-// TestLANSessionRelaysBinaryMessages verifies that the server starts a session
+// TestOnlineSessionRelaysBinaryMessages verifies that the server starts a session
 // and forwards one-byte moves from host to guest.
-func TestLANSessionRelaysBinaryMessages(t *testing.T) {
-	session = lanSession{roles: make(map[string]*websocket.Conn)}
+func TestOnlineSessionRelaysBinaryMessages(t *testing.T) {
+	session = onlineSession{roles: make(map[string]*websocket.Conn)}
 	server := httptest.NewServer(http.HandlerFunc(session.websocketHandler))
 	defer server.Close()
 

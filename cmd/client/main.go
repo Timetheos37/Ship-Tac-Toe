@@ -15,15 +15,15 @@ import (
 
 // Client adapts the round state and assets to Ebitengine's Game interface.
 type Client struct {
-	round       *game.Round
-	bot         *bot.Bot
-	assets      *ui.Assets
-	gameImage   *ebiten.Image
-	lanConn     *network.Conn
-	lanRole     string
-	localSym    string
-	lanStatus   string
-	lanGuestURL string
+	round          *game.Round
+	bot            *bot.Bot
+	assets         *ui.Assets
+	gameImage      *ebiten.Image
+	onlineConn     *network.Conn
+	onlineRole     string
+	localSym       string
+	onlineStatus   string
+	onlineGuestURL string
 }
 
 // Update advances the game state for one Ebitengine update.
@@ -32,14 +32,14 @@ func (g *Client) Update() error {
 
 		if inpututil.IsKeyJustPressed(ebiten.Key1) {
 			g.round.BotEnabled = true
-			g.round.LANEnabled = false
+			g.round.OnlineEnabled = false
 			g.Init()
 
 			return nil
 		}
 
 		if inpututil.IsKeyJustPressed(ebiten.Key2) {
-			g.startLAN(true)
+			g.startOnline(true)
 			return nil
 		}
 
@@ -48,22 +48,22 @@ func (g *Client) Update() error {
 			switch ui.MenuOptionAt(mx, my) {
 			case 1:
 				g.round.BotEnabled = true
-				g.round.LANEnabled = false
+				g.round.OnlineEnabled = false
 				g.Init()
 			case 2:
-				g.startLAN(true)
+				g.startOnline(true)
 			}
 		}
 
 		return nil
 	}
 
-	if g.round.State == game.StateLANWaiting {
-		g.pollLANMessages()
+	if g.round.State == game.StateOnlineWaiting {
+		g.pollOnlineMessages()
 		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 			mx, my := ebiten.CursorPosition()
-			if ui.LANCopyButtonAt(mx, my) {
-				copyGuestURL(g.lanGuestURL)
+			if ui.OnlineCopyButtonAt(mx, my) {
+				copyGuestURL(g.onlineGuestURL)
 			}
 		}
 		return nil
@@ -71,11 +71,11 @@ func (g *Client) Update() error {
 
 	switch g.round.State {
 	case game.StateGameRunning:
-		g.pollLANMessages()
+		g.pollOnlineMessages()
 		if g.round.BotEnabled && g.round.CurrentActor() == g.round.BotSymbol {
 			break
 		}
-		if g.round.LANEnabled && g.round.CurrentActor() != g.localSym {
+		if g.round.OnlineEnabled && g.round.CurrentActor() != g.localSym {
 			break
 		}
 		if inpututil.IsMouseButtonJustPressed(
@@ -96,24 +96,24 @@ func (g *Client) Update() error {
 
 				case game.PhaseTry:
 					// First click: choose a secret cell.
-					if g.round.Try(x, y) && g.round.LANEnabled {
+					if g.round.Try(x, y) && g.round.OnlineEnabled {
 						message, err := protocol.EncodeTry(x+1, y+1)
 						if err == nil {
-							_ = g.lanConn.Send(message)
+							_ = g.onlineConn.Send(message)
 						}
 					}
 
 				case game.PhaseGuess:
 					// Second click: guess the secret cell.
 					success := g.round.Guess(x, y)
-					if g.round.LANEnabled {
+					if g.round.OnlineEnabled {
 						result := byte(0)
 						if success {
 							result = 1
 						}
 						message, err := protocol.EncodeGuessResult(x+1, y+1, result)
 						if err == nil {
-							_ = g.lanConn.Send(message)
+							_ = g.onlineConn.Send(message)
 						}
 					}
 
@@ -175,44 +175,44 @@ func (g *Client) Update() error {
 	return nil
 }
 
-// startLAN configures the local LAN role and connects to the WebSocket server.
-func (g *Client) startLAN(setHostURL bool) {
+// startOnline configures the local Online role and connects to the WebSocket server.
+func (g *Client) startOnline(setHostURL bool) {
 	if setHostURL {
 		setHostRoleURL()
 	}
 	g.round.BotEnabled = false
-	g.round.LANEnabled = true
-	g.round.State = game.StateLANWaiting
-	g.lanRole = lanRole()
-	g.lanGuestURL = guestURL()
+	g.round.OnlineEnabled = true
+	g.round.State = game.StateOnlineWaiting
+	g.onlineRole = onlineRole()
+	g.onlineGuestURL = guestURL()
 	g.localSym = "X"
-	if g.lanRole == "host" {
+	if g.onlineRole == "host" {
 		g.localSym = "O"
 	}
-	conn, err := network.Dial(g.lanRole)
+	conn, err := network.Dial(g.onlineRole)
 	if err == nil {
-		g.lanConn = conn
+		g.onlineConn = conn
 		return
 	}
-	log.Printf("LAN connection failed: %v", err)
-	g.lanStatus = err.Error()
-	g.round.State = game.StateLANError
+	log.Printf("Online connection failed: %v", err)
+	g.onlineStatus = err.Error()
+	g.round.State = game.StateOnlineError
 }
 
-// pollLANMessages applies queued LAN start and game messages to the round.
-func (g *Client) pollLANMessages() {
-	if g.lanConn == nil || !g.round.LANEnabled {
+// pollOnlineMessages applies queued Online start and game messages to the round.
+func (g *Client) pollOnlineMessages() {
+	if g.onlineConn == nil || !g.round.OnlineEnabled {
 		return
 	}
 	select {
-	case err := <-g.lanConn.Errors():
-		g.lanStatus = err.Error()
-		g.round.State = game.StateLANDisconnected
+	case err := <-g.onlineConn.Errors():
+		g.onlineStatus = err.Error()
+		g.round.State = game.StateOnlineDisconnected
 		return
-	case payload, ok := <-g.lanConn.Messages():
+	case payload, ok := <-g.onlineConn.Messages():
 		if !ok {
-			g.lanStatus = "The LAN server closed the connection."
-			g.round.State = game.StateLANDisconnected
+			g.onlineStatus = "The online server closed the connection."
+			g.round.State = game.StateOnlineDisconnected
 			return
 		}
 		if len(payload) != 1 {
@@ -225,14 +225,14 @@ func (g *Client) pollLANMessages() {
 			g.gameImage.Clear()
 			return
 		}
-		g.applyLANMessage(message)
+		g.applyOnlineMessage(message)
 	default:
 	}
 }
 
-// applyLANMessage validates and applies one received protocol message when
+// applyOnlineMessage validates and applies one received protocol message when
 // it is the remote player's action.
-func (g *Client) applyLANMessage(message byte) {
+func (g *Client) applyOnlineMessage(message byte) {
 	decoded, err := protocol.DecodeMessage([]byte{message})
 	if err != nil {
 		return
@@ -284,23 +284,23 @@ func (g *Client) refreshBoard() {
 // Draw renders the current game state for one Ebitengine frame.
 func (g *Client) Draw(screen *ebiten.Image) {
 	ui.RenderGame(screen, g.gameImage, g.assets, ui.RenderState{
-		State:      uiState(g.round.State),
-		Playing:    g.round.CurrentActor(),
-		PointsO:    g.round.PointsO,
-		PointsX:    g.round.PointsX,
-		Win:        g.round.Win,
-		Status:     g.lanStatus,
-		GuestURL:   g.lanGuestURL,
-		LANEnabled: g.round.LANEnabled,
-		BotEnabled: g.round.BotEnabled,
-		LocalTurn:  g.localTurn(),
-		Action:     g.currentActionText(),
+		State:         uiState(g.round.State),
+		Playing:       g.round.CurrentActor(),
+		PointsO:       g.round.PointsO,
+		PointsX:       g.round.PointsX,
+		Win:           g.round.Win,
+		Status:        g.onlineStatus,
+		GuestURL:      g.onlineGuestURL,
+		OnlineEnabled: g.round.OnlineEnabled,
+		BotEnabled:    g.round.BotEnabled,
+		LocalTurn:     g.localTurn(),
+		Action:        g.currentActionText(),
 	})
 }
 
 // localTurn reports whether the human-controlled side can act.
 func (g *Client) localTurn() bool {
-	if g.round.LANEnabled {
+	if g.round.OnlineEnabled {
 		return g.round.CurrentActor() == g.localSym
 	}
 	if g.round.BotEnabled {
@@ -325,12 +325,12 @@ func uiState(state game.State) ui.State {
 	switch state {
 	case game.StateMenu:
 		return ui.StateMenu
-	case game.StateLANWaiting:
-		return ui.StateLANWaiting
-	case game.StateLANError:
-		return ui.StateLANError
-	case game.StateLANDisconnected:
-		return ui.StateLANDisconnected
+	case game.StateOnlineWaiting:
+		return ui.StateOnlineWaiting
+	case game.StateOnlineError:
+		return ui.StateOnlineError
+	case game.StateOnlineDisconnected:
+		return ui.StateOnlineDisconnected
 	case game.StateGameRunning:
 		return ui.StateGame
 	case game.StateGameOver:
@@ -363,8 +363,8 @@ func main() {
 		assets:    assets,
 		gameImage: ebiten.NewImage(ui.BoardSize, ui.BoardSize),
 	}
-	if hasExplicitLANRole() {
-		ebitenClient.startLAN(false)
+	if hasExplicitOnlineRole() {
+		ebitenClient.startOnline(false)
 	}
 	ebiten.SetWindowSize(ui.WindowWidth, ui.WindowHeight)
 	ebiten.SetWindowTitle("TicTacToe")

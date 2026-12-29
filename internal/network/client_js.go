@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	// StartMessage signals that both LAN roles are connected and the session can start.
+	// StartMessage signals that both Online roles are connected and the session can start.
 	StartMessage = byte(0xff)
 )
 
@@ -22,7 +22,7 @@ type Conn struct {
 	close    sync.Once
 }
 
-// Dial connects to the LAN server as role using the page's current host and
+// Dial connects to the Online server as role using the page's current host and
 // returns a browser WebSocket connection.
 func Dial(role string) (*Conn, error) {
 	location := js.Global().Get("location")
@@ -33,7 +33,7 @@ func Dial(role string) (*Conn, error) {
 	if server.Type() == js.TypeString && server.String() != "" {
 		parsed, err := url.Parse(server.String())
 		if err != nil {
-			return nil, fmt.Errorf("parse LAN server URL: %w", err)
+			return nil, fmt.Errorf("parse Online server URL: %w", err)
 		}
 		u = *parsed
 		u.Path = "/ws"
