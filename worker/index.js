@@ -14,8 +14,8 @@ export default {
       return new Response("room and role must be provided", { status: 400 });
     }
 
-    const roomId = env.ROOM.idFromName(room);
-    return env.ROOM.get(roomId).fetch(request);
+    const roomId = env.ROOMS.idFromName(room);
+    return env.ROOMS.get(roomId).fetch(request);
   },
 };
 

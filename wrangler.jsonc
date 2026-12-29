@@ -1,8 +1,12 @@
 {
   "name": "ship-tac-toe",
   "main": "worker/index.js",
-  "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./web" },
+  "compatibility_date": "2026-12-29",
+  "assets": {
+    "directory": "./web", "binding": "ASSETS",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
   "durable_objects": {
     "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
   },
