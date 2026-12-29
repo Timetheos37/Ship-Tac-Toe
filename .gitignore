@@ -15,5 +15,9 @@
 # Local compiled files
 *.wasm
 
+# wrangler cache, state and tmp files
+.wrangler/*
+
 # Dependency directories (remove the comment below to include it)
 # vendor/
+
