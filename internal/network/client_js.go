@@ -28,6 +28,7 @@ func Dial(role string) (*Conn, error) {
 	location := js.Global().Get("location")
 	params := js.Global().Get("URLSearchParams").New(location.Get("search"))
 	server := params.Call("get", "server")
+	room := params.Call("get", "room")
 	var u url.URL
 	if server.Type() == js.TypeString && server.String() != "" {
 		parsed, err := url.Parse(server.String())
@@ -45,6 +46,9 @@ func Dial(role string) (*Conn, error) {
 	}
 	query := u.Query()
 	query.Set("role", role)
+	if room.Type() == js.TypeString && room.String() != "" {
+		query.Set("room", room.String())
+	}
 	u.RawQuery = query.Encode()
 	socket := js.Global().Get("WebSocket").New(u.String())
 	socket.Set("binaryType", "arraybuffer")

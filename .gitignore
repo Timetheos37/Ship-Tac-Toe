@@ -13,7 +13,7 @@
 *.out
 
 # Local compiled files
-*.wasm
+web/main.wasm
 
 # wrangler cache, state and tmp files
 .wrangler/*

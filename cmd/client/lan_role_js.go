@@ -27,6 +27,10 @@ func setHostRoleURL() {
 	location := js.Global().Get("location")
 	params := js.Global().Get("URLSearchParams").New(location.Get("search"))
 	params.Call("set", "role", "host")
+	room := params.Call("get", "room")
+	if room.Type() != js.TypeString || room.String() == "" {
+		params.Call("set", "room", randomRoomCode())
+	}
 	history := js.Global().Get("history")
 	history.Call("replaceState", js.Null(), "", location.Get("pathname").String()+"?"+params.Call("toString").String())
 }
@@ -38,6 +42,18 @@ func guestURL() string {
 	params.Call("set", "role", "guest")
 	return location.Get("protocol").String() + "//" + location.Get("host").String() +
 		location.Get("pathname").String() + "?" + params.Call("toString").String()
+}
+
+// randomRoomCode creates a short browser-generated room code.
+func randomRoomCode() string {
+	const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
+	values := js.Global().Get("Uint8Array").New(6)
+	js.Global().Get("crypto").Call("getRandomValues", values)
+	code := make([]byte, 6)
+	for i := 0; i < len(code); i++ {
+		code[i] = alphabet[values.Index(i).Int()%len(alphabet)]
+	}
+	return string(code)
 }
 
 // copyGuestURL copies text with the browser Clipboard API.
