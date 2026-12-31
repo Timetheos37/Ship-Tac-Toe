@@ -19,6 +19,18 @@ deux joueurs sont connectés, la partie démarre automatiquement.
 Le client WebAssembly et le relais WebSocket sont hébergés par Cloudflare.
 Chaque partie utilise un Durable Object Cloudflare séparé.
 
+## Règles du Ship-Tac-Toe
+
+Pour placer un cercle (ou une croix), il faut que l'adversaire ne devine pas
+où nous souhaitons placer notre symbole. Placer un élément suit donc cette logique :
+
+1. Choisir une case (Try)
+2. L'adversaire essaie de deviner (Guess)
+3. Si l'adversaire devine, l'élément n'est pas placé et c'est à son tour de jouer.
+4. Si l'adversaire ne devine pas, l'élément est placé et c'est à son tour de jouer.
+
+Pour relancer une partie, il suffit de cliquer à quelque part sur l'écran de fin. 
+
 ## Développement
 
 Prérequis :
